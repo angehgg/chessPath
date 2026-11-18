@@ -87,3 +87,12 @@ export type Position = {
   /** Número de jugada; empieza en 1 y sube tras cada jugada de las negras. */
   readonly fullmoveNumber: number
 }
+
+/** Cómo está la partida en una posición. */
+export type GameResult = 'ongoing' | 'checkmate' | 'stalemate'
+
+export type GameStatus = {
+  readonly result: GameResult
+  /** true si el bando al que le toca está en jaque (también en el mate). */
+  readonly inCheck: boolean
+}
