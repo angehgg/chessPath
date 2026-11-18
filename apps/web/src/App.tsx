@@ -1,7 +1,13 @@
-import { hello } from '@chesspath/engine'
+import { initialPosition } from '@chesspath/engine'
+import { Board } from './components/Board'
 
 function App() {
-  return <h1>{hello('chessPath')}</h1>
+  return (
+    <>
+      <h1>chessPath</h1>
+      <Board position={initialPosition()} />
+    </>
+  )
 }
 
 export default App

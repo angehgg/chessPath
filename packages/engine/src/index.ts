@@ -43,7 +43,3 @@ export {
   squareName,
 } from './square'
 export { gameStatus } from './status'
-
-export function hello(name: string): string {
-  return `Hola, ${name}`
-}
