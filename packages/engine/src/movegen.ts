@@ -32,6 +32,22 @@ export const KING_STEPS: readonly Delta[] = [
   [1, -1],
 ]
 
+export const ROOK_DIRS: readonly Delta[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+]
+
+export const BISHOP_DIRS: readonly Delta[] = [
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+  [1, -1],
+]
+
+export const QUEEN_DIRS: readonly Delta[] = [...ROOK_DIRS, ...BISHOP_DIRS]
+
 /** true si en `sq` hay una pieza de color distinto al de `piece`. */
 function isEnemy(pos: Position, sq: Square, piece: Piece): boolean {
   const other = pieceAt(pos, sq)
@@ -50,6 +66,28 @@ function stepMoves(pos: Position, from: Square, piece: Piece, deltas: readonly D
 }
 
 /**
+ * Piezas deslizantes (alfil, torre, dama): avanzan en cada dirección hasta
+ * chocar. Si chocan con una rival, la pueden capturar; si es propia, no.
+ */
+function slideMoves(pos: Position, from: Square, piece: Piece, dirs: readonly Delta[]): Move[] {
+  const moves: Move[] = []
+  for (const [df, dr] of dirs) {
+    let to = offsetSquare(from, df, dr)
+    while (to !== null) {
+      const other = pieceAt(pos, to)
+      if (other === null) {
+        moves.push({ from, to })
+      } else {
+        if (other.color !== piece.color) moves.push({ from, to })
+        break
+      }
+      to = offsetSquare(to, df, dr)
+    }
+  }
+  return moves
+}
+
+/**
  * Movimientos pseudo-legales de la pieza que hay en `from`.
  * Devuelve `[]` si la casilla está vacía o la pieza no es del bando al que le toca.
  */
@@ -61,6 +99,12 @@ export function pseudoLegalMovesFrom(pos: Position, from: Square): Move[] {
       return stepMoves(pos, from, piece, KNIGHT_JUMPS)
     case 'k':
       return stepMoves(pos, from, piece, KING_STEPS)
+    case 'b':
+      return slideMoves(pos, from, piece, BISHOP_DIRS)
+    case 'r':
+      return slideMoves(pos, from, piece, ROOK_DIRS)
+    case 'q':
+      return slideMoves(pos, from, piece, QUEEN_DIRS)
     default:
       return []
   }

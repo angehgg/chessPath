@@ -32,6 +32,28 @@ describe('T2.1 rey', () => {
   })
 })
 
+describe('T2.2 piezas deslizantes', () => {
+  it('torre en tablero vacío: 14 casillas', () => {
+    expect(targets('8/8/8/8/3R4/8/8/8 w - - 0 1', 'd4')).toHaveLength(14)
+  })
+  it('alfil en tablero vacío: 13 casillas desde d4', () => {
+    expect(targets('8/8/8/8/3B4/8/8/8 w - - 0 1', 'd4')).toHaveLength(13)
+  })
+  it('dama en tablero vacío: 27 casillas desde d4', () => {
+    expect(targets('8/8/8/8/3Q4/8/8/8 w - - 0 1', 'd4')).toHaveLength(27)
+  })
+  it('se para antes de una pieza propia y captura la rival sin pasar de ella', () => {
+    // Torre en a1, peón propio en a3, peón rival en c1.
+    expect(targets('8/8/8/8/8/P7/8/R1p5 w - - 0 1', 'a1')).toEqual(['a2', 'b1', 'c1'])
+  })
+  it('en la posición inicial no se pueden mover', () => {
+    const pos = initialPosition()
+    for (const name of ['a1', 'c1', 'd1', 'f1', 'h1']) {
+      expect(pseudoLegalMovesFrom(pos, sq(name))).toEqual([])
+    }
+  })
+})
+
 describe('turno', () => {
   it('solo mueve el bando al que le toca', () => {
     expect(targets('8/8/8/8/3n4/8/8/8 w - - 0 1', 'd4')).toEqual([])
