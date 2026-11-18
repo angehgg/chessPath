@@ -83,6 +83,34 @@ describe('T2.3 peones', () => {
   })
 })
 
+describe('T2.4 enroque', () => {
+  const both = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
+
+  it('con derechos y camino libre: enroque corto y largo', () => {
+    expect(targets(both, 'e1')).toContain('g1')
+    expect(targets(both, 'e1')).toContain('c1')
+    expect(targets(both.replace(' w ', ' b '), 'e8')).toEqual(expect.arrayContaining(['g8', 'c8']))
+  })
+  it('sin derechos no hay enroque', () => {
+    const t = targets('r3k2r/8/8/8/8/8/8/R3K2R w kq - 0 1', 'e1')
+    expect(t).not.toContain('g1')
+    expect(t).not.toContain('c1')
+  })
+  it('solo el derecho de ese lado', () => {
+    const t = targets('r3k2r/8/8/8/8/8/8/R3K2R w Q - 0 1', 'e1')
+    expect(t).not.toContain('g1')
+    expect(t).toContain('c1')
+  })
+  it('con piezas en medio no hay enroque (también b1 en el largo)', () => {
+    const t = targets('r3k2r/8/8/8/8/8/8/RN2K1NR w KQkq - 0 1', 'e1')
+    expect(t).not.toContain('g1')
+    expect(t).not.toContain('c1')
+  })
+  it('sin la torre en su casilla no hay enroque aunque el derecho diga que sí', () => {
+    expect(targets('4k3/8/8/8/8/8/8/4K3 w KQ - 0 1', 'e1')).not.toContain('g1')
+  })
+})
+
 describe('turno', () => {
   it('solo mueve el bando al que le toca', () => {
     expect(targets('8/8/8/8/3n4/8/8/8 w - - 0 1', 'd4')).toEqual([])

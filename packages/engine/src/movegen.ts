@@ -130,6 +130,89 @@ function pawnMoves(pos: Position, from: Square, piece: Piece): Move[] {
   return moves
 }
 
+/** Datos de cada enroque: casillas de rey y torre, y casillas que deben estar vacías. */
+export type CastleSide = {
+  readonly color: Piece['color']
+  readonly right: keyof Position['castling']
+  readonly kingFrom: Square
+  readonly kingTo: Square
+  readonly rookFrom: Square
+  readonly rookTo: Square
+  /** Casillas entre rey y torre que tienen que estar libres. */
+  readonly empty: readonly Square[]
+  /** Casillas por las que pasa el rey (incluida la de llegada); no pueden estar atacadas. */
+  readonly kingPath: readonly Square[]
+}
+
+// Índices: a1=0 b1=1 c1=2 d1=3 e1=4 f1=5 g1=6 h1=7 · a8=56 ... e8=60 ... h8=63
+export const CASTLE_SIDES: readonly CastleSide[] = [
+  {
+    color: 'w',
+    right: 'whiteKingside',
+    kingFrom: 4,
+    kingTo: 6,
+    rookFrom: 7,
+    rookTo: 5,
+    empty: [5, 6],
+    kingPath: [5, 6],
+  },
+  {
+    color: 'w',
+    right: 'whiteQueenside',
+    kingFrom: 4,
+    kingTo: 2,
+    rookFrom: 0,
+    rookTo: 3,
+    empty: [1, 2, 3],
+    kingPath: [3, 2],
+  },
+  {
+    color: 'b',
+    right: 'blackKingside',
+    kingFrom: 60,
+    kingTo: 62,
+    rookFrom: 63,
+    rookTo: 61,
+    empty: [61, 62],
+    kingPath: [61, 62],
+  },
+  {
+    color: 'b',
+    right: 'blackQueenside',
+    kingFrom: 60,
+    kingTo: 58,
+    rookFrom: 56,
+    rookTo: 59,
+    empty: [57, 58, 59],
+    kingPath: [59, 58],
+  },
+]
+
+/** El enroque que representa este movimiento de rey, o `undefined` si no es un enroque. */
+export function castleSideOf(pos: Position, move: Move): CastleSide | undefined {
+  const piece = pieceAt(pos, move.from)
+  if (piece === null || piece.type !== 'k') return undefined
+  return CASTLE_SIDES.find(
+    (c) => c.color === piece.color && c.kingFrom === move.from && c.kingTo === move.to,
+  )
+}
+
+/**
+ * Enroque, condiciones básicas: conserva el derecho, rey y torre están en su
+ * casilla y no hay piezas entre ellos. Que el rey no esté en jaque ni pase por
+ * casillas atacadas se comprueba en `legal.ts` (T3.2).
+ */
+function castlingMoves(pos: Position, from: Square, piece: Piece): Move[] {
+  const moves: Move[] = []
+  for (const c of CASTLE_SIDES) {
+    if (c.color !== piece.color || c.kingFrom !== from || !pos.castling[c.right]) continue
+    const rook = pieceAt(pos, c.rookFrom)
+    if (rook === null || rook.type !== 'r' || rook.color !== piece.color) continue
+    if (c.empty.every((s) => pieceAt(pos, s) === null)) moves.push({ from, to: c.kingTo })
+  }
+  return moves
+}
+
 /**
  * Movimientos pseudo-legales de la pieza que hay en `from`.
  * Devuelve `[]` si la casilla está vacía o la pieza no es del bando al que le toca.
@@ -141,7 +224,7 @@ export function pseudoLegalMovesFrom(pos: Position, from: Square): Move[] {
     case 'n':
       return stepMoves(pos, from, piece, KNIGHT_JUMPS)
     case 'k':
-      return stepMoves(pos, from, piece, KING_STEPS)
+      return [...stepMoves(pos, from, piece, KING_STEPS), ...castlingMoves(pos, from, piece)]
     case 'b':
       return slideMoves(pos, from, piece, BISHOP_DIRS)
     case 'r':
