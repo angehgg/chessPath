@@ -40,17 +40,22 @@ export type Piece = {
  */
 export type Square = number
 
+/** Piezas en las que puede promocionar un peón. */
+export type PromotionType = Exclude<PieceType, 'p' | 'k'>
+//                          ↑ `Exclude<A, B>` = los valores de A quitando los de B.
+//                            Aquí: 'n' | 'b' | 'r' | 'q'.
+
 /**
- * Un movimiento. De momento lo mínimo; en la fase 2 lo ampliaremos
- * (captura, enroque, al paso...) cuando lo necesitemos.
+ * Un movimiento, igual que en la notación UCI ('e2e4', 'e7e8q').
+ * Lo demás (si captura, si es enroque, al paso...) se deduce de la posición:
+ * así un movimiento es fácil de crear desde la interfaz (clic en origen y destino).
+ * El enroque se representa como el movimiento del rey: e1→g1 / e1→c1.
  */
 export type Move = {
   readonly from: Square
   readonly to: Square
   /** Solo si un peón llega a la última fila: en qué pieza se convierte. */
-  readonly promotion?: Exclude<PieceType, 'p' | 'k'>
-  //                   ↑ `Exclude<A, B>` = los valores de A quitando los de B.
-  //                     Aquí: 'n' | 'b' | 'r' | 'q'.
+  readonly promotion?: PromotionType
 }
 
 /** Derechos de enroque que aún conserva cada bando. */
