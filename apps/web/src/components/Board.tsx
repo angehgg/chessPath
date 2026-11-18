@@ -8,17 +8,7 @@
 
 import { makeSquare, pieceAt, type Piece, type Position } from '@chesspath/engine'
 import './Board.css'
-
-// Usamos los símbolos "rellenos" para ambos colores y les damos color con CSS.
-// '︎' pide al navegador que lo dibuje como texto y no como emoji.
-const GLYPHS: Record<Piece['type'], string> = {
-  k: '♚︎',
-  q: '♛︎',
-  r: '♜︎',
-  b: '♝︎',
-  n: '♞︎',
-  p: '♟︎',
-}
+import { pieceImage } from './pieceImages'
 
 const PIECE_NAMES: Record<Piece['type'], string> = {
   k: 'rey',
@@ -61,12 +51,12 @@ export function Board({ position, flipped = false }: BoardProps) {
                 <span className="coord coord-file">{FILE_LETTERS[file]}</span>
               )}
               {piece && (
-                <span
-                  className={`piece ${piece.color === 'w' ? 'white' : 'black'}`}
-                  aria-label={`${PIECE_NAMES[piece.type]} ${piece.color === 'w' ? 'blanco' : 'negro'} en ${name}`}
-                >
-                  {GLYPHS[piece.type]}
-                </span>
+                <img
+                  className="piece"
+                  src={pieceImage(piece)}
+                  alt={`${PIECE_NAMES[piece.type]} ${piece.color === 'w' ? 'blanco' : 'negro'} en ${name}`}
+                  draggable={false}
+                />
               )}
             </div>
           )
