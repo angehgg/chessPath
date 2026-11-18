@@ -6,7 +6,14 @@
 // - Para pintar listas se usa `.map(...)`, y cada elemento necesita una `key` única.
 // - `className` es el `class` de HTML (en JS `class` es palabra reservada).
 
-import { makeSquare, pieceAt, type Piece, type Position } from '@chesspath/engine'
+import {
+  makeSquare,
+  type Move,
+  pieceAt,
+  type Piece,
+  type Position,
+  type Square,
+} from '@chesspath/engine'
 import './Board.css'
 import { pieceImage } from './pieceImages'
 
@@ -27,9 +34,28 @@ type BoardProps = {
   position: Position
   /** true = negras abajo. */
   flipped?: boolean
+  /** Casilla seleccionada (resaltada). */
+  selected?: Square | null
+  /** Casillas a las que puede ir la pieza seleccionada. */
+  targets?: ReadonlySet<Square>
+  /** Última jugada (se resaltan origen y destino). */
+  lastMove?: Move | null
+  /** Casilla del rey en jaque. */
+  checkSquare?: Square | null
+  onSquareClick?: (sq: Square) => void
 }
 
-export function Board({ position, flipped = false }: BoardProps) {
+const NO_TARGETS: ReadonlySet<Square> = new Set()
+
+export function Board({
+  position,
+  flipped = false,
+  selected = null,
+  targets = NO_TARGETS,
+  lastMove = null,
+  checkSquare = null,
+  onSquareClick,
+}: BoardProps) {
   // En pantalla se pinta de arriba abajo y de izquierda a derecha.
   const ranks = flipped ? UP : DOWN
   const files = flipped ? DOWN : UP
@@ -44,8 +70,23 @@ export function Board({ position, flipped = false }: BoardProps) {
           const piece = pieceAt(position, sq)
           const isLight = (file + rank) % 2 === 1 // a1 (0+0) es oscura
           const name = `${FILE_LETTERS[file]}${rank + 1}`
+          const classes = [
+            'square',
+            isLight ? 'light' : 'dark',
+            sq === selected && 'selected',
+            lastMove !== null && (sq === lastMove.from || sq === lastMove.to) && 'last-move',
+            sq === checkSquare && 'in-check',
+            targets.has(sq) && (piece ? 'target-capture' : 'target'),
+          ]
+            .filter(Boolean)
+            .join(' ')
           return (
-            <div key={sq} className={`square ${isLight ? 'light' : 'dark'}`} data-square={name}>
+            <div
+              key={sq}
+              className={classes}
+              data-square={name}
+              onClick={() => onSquareClick?.(sq)}
+            >
               {file === leftFile && <span className="coord coord-rank">{rank + 1}</span>}
               {rank === bottomRank && (
                 <span className="coord coord-file">{FILE_LETTERS[file]}</span>

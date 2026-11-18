@@ -1,11 +1,10 @@
-import { initialPosition } from '@chesspath/engine'
-import { Board } from './components/Board'
+import { GameBoard } from './components/GameBoard'
 
 function App() {
   return (
     <>
       <h1>chessPath</h1>
-      <Board position={initialPosition()} />
+      <GameBoard />
     </>
   )
 }
