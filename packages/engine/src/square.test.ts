@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { fileOf, isValidSquare, makeSquare, rankOf, squareFromName, squareName } from './square'
+import {
+  fileOf,
+  isValidSquare,
+  makeSquare,
+  offsetSquare,
+  rankOf,
+  squareFromName,
+  squareName,
+} from './square'
 
 describe('fileOf / rankOf', () => {
   it('a1 es la columna 0, fila 0', () => {
@@ -61,5 +69,17 @@ describe('squareName / squareFromName', () => {
     for (const bad of ['', 'e', 'e44', 'i1', 'a0', 'a9', 'E4', '4e']) {
       expect(squareFromName(bad)).toBeNull()
     }
+  })
+})
+
+describe('offsetSquare', () => {
+  it('desplaza dentro del tablero', () => {
+    expect(offsetSquare(28, 1, 2)).toBe(45) // e4 → f6
+    expect(offsetSquare(0, 7, 7)).toBe(63) // a1 → h8
+  })
+  it('devuelve null al salirse (sin dar la vuelta por los bordes)', () => {
+    expect(offsetSquare(7, 1, 0)).toBeNull() // h1 → ¿i1?
+    expect(offsetSquare(8, -1, 0)).toBeNull() // a2 → no es h1
+    expect(offsetSquare(60, 0, 1)).toBeNull() // e8 → ¿e9?
   })
 })
