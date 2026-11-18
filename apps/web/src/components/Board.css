@@ -38,6 +38,55 @@
   z-index: 1;
 }
 
+/* T5.3 — Resaltados. Se pintan con pseudo-elementos (::before / ::after)
+   para no tapar la pieza ni cambiar el color base de la casilla. */
+.square::before,
+.square::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.square.last-move::before {
+  inset: 0;
+  background: rgba(205, 210, 60, 0.45);
+}
+
+.square.selected::before {
+  inset: 0;
+  background: rgba(20, 85, 30, 0.45);
+}
+
+.square.in-check::before {
+  inset: 0;
+  background: radial-gradient(
+    circle,
+    rgba(255, 0, 0, 0.9) 0%,
+    rgba(230, 0, 0, 0.6) 30%,
+    transparent 70%
+  );
+}
+
+/* Movimiento posible: punto en casilla vacía, anillo si hay pieza que capturar. */
+.square.target::after {
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: rgba(20, 85, 30, 0.45);
+  z-index: 2;
+}
+
+.square.target-capture::after {
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 7cqw rgba(20, 85, 30, 0.45);
+  z-index: 2;
+}
+
+.square {
+  cursor: pointer;
+}
+
 /* Coordenadas en el borde, con el color de la casilla contraria. */
 .coord {
   position: absolute;

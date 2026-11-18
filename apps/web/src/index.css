@@ -42,3 +42,9 @@ h1 {
   letter-spacing: -0.5px;
   color: var(--text-h);
 }
+
+.status {
+  margin: 0;
+  font-size: 17px;
+  color: var(--text-h);
+}
