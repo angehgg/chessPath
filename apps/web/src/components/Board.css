@@ -30,26 +30,19 @@
 }
 
 .piece {
-  font-size: 82cqw;
-  line-height: 1;
-  /* Contorno de la pieza: primero el trazo y encima el relleno. */
-  paint-order: stroke fill;
-  -webkit-text-stroke: 4cqw #1c1714;
-  transform: translateY(-3%);
-}
-
-.piece.white {
-  color: #fbf8f3;
-}
-
-.piece.black {
-  color: #2a2420;
-  -webkit-text-stroke-width: 2cqw;
+  width: 100%;
+  height: 100%;
+  /* La imagen trae algo de margen propio; así ocupa bien la casilla. */
+  object-fit: contain;
+  position: relative;
+  z-index: 1;
 }
 
 /* Coordenadas en el borde, con el color de la casilla contraria. */
 .coord {
   position: absolute;
+  z-index: 2; /* por encima de la pieza */
+  pointer-events: none;
   font-size: 18cqw;
   font-weight: 600;
   line-height: 1;
