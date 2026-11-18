@@ -80,6 +80,12 @@ describe('T4.2 Game', () => {
     expect(lastEntry(g)?.rules).toBe('free')
     expect(lastEntry(g)?.captured).toEqual({ color: 'b', type: 'q' })
   })
+  it('guarda la notación de cada jugada', () => {
+    const g = playAll(newGame(), 'e2e4', 'e7e5', 'g1f3')
+    expect(g.history.map((e) => e.san)).toEqual(['e4', 'e5', 'Nf3'])
+    const free = playMove(g, fromUci('d8d2'), FreeRules)
+    expect(free?.history.at(-1)?.san).toBe('Qd8xd2')
+  })
   it('es inmutable: la partida anterior no cambia', () => {
     const g1 = playAll(newGame(), 'e2e4')
     const g2 = playAll(g1, 'e7e5')
