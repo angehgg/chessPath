@@ -67,3 +67,37 @@ describe('T5.3 clic-clic', () => {
     expect(state().game.history.at(-1)?.san).toBe('Qd8xd2')
   })
 })
+
+describe('T5.8 arrastrar y soltar', () => {
+  const press = (name: string) => state().pressSquare(sq(name))
+  const release = (from: string, to: string | null) =>
+    state().releaseSquare(sq(from), to === null ? null : sq(to))
+
+  it('arrastrar una pieza a un destino legal juega la jugada', () => {
+    expect(press('g1')).toBe(true)
+    release('g1', 'f3')
+    expect(state().game.history.at(-1)?.san).toBe('Nf3')
+    expect(state().selected).toBeNull()
+  })
+  it('soltar en un destino ilegal no mueve y deja la pieza seleccionada', () => {
+    press('g1')
+    release('g1', 'g3')
+    expect(state().game.history).toHaveLength(0)
+    expect(state().selected).toBe(sq('g1'))
+  })
+  it('soltar fuera del tablero no hace nada', () => {
+    press('e2')
+    release('e2', null)
+    expect(state().game.history).toHaveLength(0)
+    expect(state().selected).toBe(sq('e2'))
+  })
+  it('no se pueden arrastrar piezas rivales', () => {
+    expect(press('e7')).toBe(false)
+  })
+  it('clic-clic y arrastre se pueden mezclar', () => {
+    click('e2') // selecciona
+    expect(press('g1')).toBe(true) // cambia a g1 y empieza a arrastrar
+    release('g1', 'f3')
+    expect(state().game.history.at(-1)?.san).toBe('Nf3')
+  })
+})

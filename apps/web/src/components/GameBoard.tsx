@@ -15,7 +15,8 @@ export function GameBoard() {
   const rulesId = useGameStore((s) => s.rulesId)
   const flipped = useGameStore((s) => s.flipped)
   const selected = useGameStore((s) => s.selected)
-  const clickSquare = useGameStore((s) => s.clickSquare)
+  const pressSquare = useGameStore((s) => s.pressSquare)
+  const releaseSquare = useGameStore((s) => s.releaseSquare)
 
   const position = currentPosition(game)
   const rules = getRules(rulesId)
@@ -44,7 +45,8 @@ export function GameBoard() {
         targets={targets}
         lastMove={lastEntry(game)?.move ?? null}
         checkSquare={status.inCheck ? findKing(position, position.turn) : null}
-        onSquareClick={clickSquare}
+        onPress={pressSquare}
+        onRelease={releaseSquare}
       />
       <p className="status" role="status">
         {message}

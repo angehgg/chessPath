@@ -33,7 +33,18 @@ export type GameState = {
   /** Casilla seleccionada con el primer clic, o `null`. */
   selected: Square | null
 
-  /** Clic en una casilla: seleccionar, mover o deseleccionar. */
+  /**
+   * Se pulsa una casilla (ratón o dedo abajo). Puede jugar una jugada (si había
+   * una pieza seleccionada y esa casilla es destino válido) o seleccionar una pieza.
+   * Devuelve true si se ha seleccionado una pieza que se puede empezar a arrastrar.
+   */
+  pressSquare: (sq: Square) => boolean
+  /**
+   * Se suelta tras `pressSquare`. `to` es la casilla donde se suelta
+   * (la misma = fue un clic; `null` = fuera del tablero).
+   */
+  releaseSquare: (from: Square, to: Square | null) => void
+  /** Clic completo (pulsar y soltar en la misma casilla). */
   clickSquare: (sq: Square) => void
   /** Intenta jugar un movimiento; devuelve true si se jugó. */
   playMove: (move: Move) => boolean
@@ -54,29 +65,53 @@ export const initialState = {
   selected: null,
 } satisfies Partial<GameState>
 
+/** Si la pieza ya estaba seleccionada al pulsarla (para saber si un clic la deselecciona). */
+let pressedWasSelected = false
+
+/** Intenta jugar de `from` a `to` con las reglas activas. Devuelve true si se jugó. */
+function tryMove(get: () => GameState, from: Square, to: Square): boolean {
+  const { game, rulesId } = get()
+  const candidates = getRules(rulesId)
+    .movesFrom(currentPosition(game), from)
+    .filter((m) => m.to === to)
+  // Si es una promoción hay 4 candidatos; de momento, dama (el selector llega en T5.4).
+  const move = candidates.find((m) => m.promotion === 'q') ?? candidates[0]
+  return move !== undefined && get().playMove(move)
+}
+
 export const useGameStore = create<GameState>()((set, get) => ({
   ...initialState,
 
-  clickSquare(sq) {
+  pressSquare(sq) {
     const { game, rulesId, selected } = get()
     const pos = currentPosition(game)
     const rules = getRules(rulesId)
 
-    if (selected !== null) {
-      if (sq === selected) {
-        set({ selected: null })
-        return
-      }
-      const candidates = rules.movesFrom(pos, selected).filter((m) => m.to === sq)
-      if (candidates.length > 0) {
-        // Si es una promoción hay 4 candidatos; de momento, dama (el selector llega en T5.4).
-        const move = candidates.find((m) => m.promotion === 'q') ?? candidates[0]
-        if (move !== undefined && get().playMove(move)) return
-      }
-    }
+    // ¿Segundo clic de un clic-clic? Si la casilla es un destino válido, se juega.
+    if (selected !== null && selected !== sq && tryMove(get, selected, sq)) return false
 
-    // Seleccionar solo si esa pieza tiene algún movimiento.
-    set({ selected: rules.movesFrom(pos, sq).length > 0 ? sq : null })
+    // Si no, seleccionamos la pieza pulsada (solo si tiene algún movimiento).
+    if (rules.movesFrom(pos, sq).length > 0) {
+      pressedWasSelected = selected === sq
+      set({ selected: sq })
+      return true
+    }
+    set({ selected: null })
+    return false
+  },
+
+  releaseSquare(from, to) {
+    if (to === null) return // soltada fuera: la pieza vuelve y sigue seleccionada
+    if (to === from) {
+      // Fue un clic: pulsar una pieza que ya estaba seleccionada la deselecciona.
+      if (pressedWasSelected) set({ selected: null })
+      return
+    }
+    tryMove(get, from, to)
+  },
+
+  clickSquare(sq) {
+    if (get().pressSquare(sq)) get().releaseSquare(sq, sq)
   },
 
   playMove(move) {
