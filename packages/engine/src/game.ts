@@ -11,11 +11,14 @@
 
 import { capturedPiece } from './apply'
 import { initialPosition } from './position'
+import { freeMoveNotation, moveToSan } from './san'
 import type { Ruleset, RulesetId } from './rules'
 import type { Move, Piece, Position } from './types'
 
 export type HistoryEntry = {
   readonly move: Move
+  /** Notación para mostrar: SAN ('Nf3') con reglas normales, 'Qd8xd2' en modo libre. */
+  readonly san: string
   /** Con qué reglas se jugó (se puede cambiar de reglas a mitad de partida). */
   readonly rules: RulesetId
   /** La pieza capturada en esta jugada, o `null`. */
@@ -55,6 +58,7 @@ export function playMove(game: Game, move: Move, rules: Ruleset): Game | null {
   const captured = rules.id === 'standard' ? capturedPiece(pos, move) : (pos.board[move.to] ?? null)
   const entry: HistoryEntry = {
     move,
+    san: rules.id === 'standard' ? moveToSan(pos, move) : freeMoveNotation(pos, move),
     rules: rules.id,
     captured,
     position: rules.apply(pos, move),
