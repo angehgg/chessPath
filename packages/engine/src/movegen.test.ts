@@ -54,6 +54,35 @@ describe('T2.2 piezas deslizantes', () => {
   })
 })
 
+describe('T2.3 peones', () => {
+  it('desde la fila inicial avanza 1 o 2', () => {
+    expect(targets('8/8/8/8/8/8/4P3/8 w - - 0 1', 'e2')).toEqual(['e3', 'e4'])
+    expect(targets('8/4p3/8/8/8/8/8/8 b - - 0 1', 'e7')).toEqual(['e5', 'e6'])
+  })
+  it('fuera de la fila inicial solo avanza 1', () => {
+    expect(targets('8/8/8/8/8/4P3/8/8 w - - 0 1', 'e3')).toEqual(['e4'])
+  })
+  it('bloqueado delante no avanza (ni salta con el doble)', () => {
+    expect(targets('8/8/8/8/8/4n3/4P3/8 w - - 0 1', 'e2')).toEqual([])
+    expect(targets('8/8/8/8/4n3/8/4P3/8 w - - 0 1', 'e2')).toEqual(['e3'])
+  })
+  it('captura en diagonal solo piezas rivales', () => {
+    expect(targets('8/8/8/8/8/3p1P2/4P3/8 w - - 0 1', 'e2')).toEqual(['d3', 'e3', 'e4'])
+  })
+  it('captura al paso', () => {
+    // Las negras acaban de jugar d7-d5; el peón de e5 puede capturar en d6.
+    expect(targets('8/8/8/3pP3/8/8/8/8 w - d6 0 1', 'e5')).toEqual(['d6', 'e6'])
+  })
+  it('promoción: 4 movimientos por casilla', () => {
+    const moves = uciList(pseudoLegalMovesFrom(parseFen('3r4/4P3/8/8/8/8/8/8 w - - 0 1'), sq('e7')))
+    expect(moves).toEqual(['e7d8b', 'e7d8n', 'e7d8q', 'e7d8r', 'e7e8b', 'e7e8n', 'e7e8q', 'e7e8r'])
+  })
+  it('posición inicial: 16 movimientos de peón y 20 en total', () => {
+    const moves = pseudoLegalMoves(initialPosition())
+    expect(moves).toHaveLength(20)
+  })
+})
+
 describe('turno', () => {
   it('solo mueve el bando al que le toca', () => {
     expect(targets('8/8/8/8/3n4/8/8/8 w - - 0 1', 'd4')).toEqual([])
@@ -61,7 +90,7 @@ describe('turno', () => {
   })
 })
 
-describe('posición inicial', () => {
+describe('posición inicial (caballos)', () => {
   it('caballos: 4 movimientos', () => {
     const knightMoves = pseudoLegalMoves(initialPosition()).filter(
       (m) => m.from === sq('b1') || m.from === sq('g1'),

@@ -4,8 +4,8 @@
 // si el movimiento deja al propio rey en jaque. Eso se filtra en `legal.ts` (fase 3).
 
 import { pieceAt } from './position'
-import { offsetSquare } from './square'
-import type { Move, Piece, Position, Square } from './types'
+import { offsetSquare, rankOf } from './square'
+import type { Move, Piece, Position, PromotionType, Square } from './types'
 
 /** Un desplazamiento en el tablero: [columnas, filas]. */
 type Delta = readonly [df: number, dr: number]
@@ -87,6 +87,49 @@ function slideMoves(pos: Position, from: Square, piece: Piece, dirs: readonly De
   return moves
 }
 
+export const PROMOTION_TYPES: readonly PromotionType[] = ['q', 'r', 'b', 'n']
+
+/** Hacia dónde avanzan los peones de cada color: +1 fila las blancas, -1 las negras. */
+export function pawnDirection(color: Piece['color']): number {
+  return color === 'w' ? 1 : -1
+}
+
+/** Añade el movimiento del peón; si llega a la última fila, una versión por cada promoción. */
+function pushPawnMove(moves: Move[], from: Square, to: Square): void {
+  const lastRank = rankOf(to) === 0 || rankOf(to) === 7
+  if (!lastRank) {
+    moves.push({ from, to })
+    return
+  }
+  for (const promotion of PROMOTION_TYPES) moves.push({ from, to, promotion })
+}
+
+/**
+ * Peones: avanzan 1 (o 2 desde su fila inicial) si está libre,
+ * capturan en diagonal, y pueden capturar al paso en `pos.enPassant`.
+ */
+function pawnMoves(pos: Position, from: Square, piece: Piece): Move[] {
+  const moves: Move[] = []
+  const dir = pawnDirection(piece.color)
+  const startRank = piece.color === 'w' ? 1 : 6
+
+  const one = offsetSquare(from, 0, dir)
+  if (one !== null && pieceAt(pos, one) === null) {
+    pushPawnMove(moves, from, one)
+    const two = offsetSquare(from, 0, 2 * dir)
+    if (rankOf(from) === startRank && two !== null && pieceAt(pos, two) === null) {
+      moves.push({ from, to: two })
+    }
+  }
+
+  for (const df of [-1, 1]) {
+    const to = offsetSquare(from, df, dir)
+    if (to === null) continue
+    if (isEnemy(pos, to, piece) || to === pos.enPassant) pushPawnMove(moves, from, to)
+  }
+  return moves
+}
+
 /**
  * Movimientos pseudo-legales de la pieza que hay en `from`.
  * Devuelve `[]` si la casilla está vacía o la pieza no es del bando al que le toca.
@@ -105,8 +148,8 @@ export function pseudoLegalMovesFrom(pos: Position, from: Square): Move[] {
       return slideMoves(pos, from, piece, ROOK_DIRS)
     case 'q':
       return slideMoves(pos, from, piece, QUEEN_DIRS)
-    default:
-      return []
+    case 'p':
+      return pawnMoves(pos, from, piece)
   }
 }
 
