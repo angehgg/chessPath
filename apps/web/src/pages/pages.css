@@ -294,3 +294,44 @@
     position: static;
   }
 }
+
+/* Controles del reproductor: iconos grandes y centrados en el panel. */
+.opening-layout .play-button {
+  align-self: center;
+  align-items: center;
+  width: 100%;
+}
+
+.play-label .icon {
+  font-size: 22px;
+}
+
+.controls {
+  justify-content: center;
+}
+
+.controls .btn {
+  width: 56px;
+  height: 56px;
+  font-size: 28px; /* tamaño de los iconos (usan 1em) */
+  border-radius: 14px;
+}
+
+.controls .btn-primary {
+  width: 68px;
+  height: 68px;
+  font-size: 36px;
+  border-radius: 50%;
+}
+
+.controls .btn-ghost {
+  flex-basis: 100%;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  font-size: 15px;
+}
+
+.progress-text {
+  text-align: center;
+}
