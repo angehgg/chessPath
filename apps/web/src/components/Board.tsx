@@ -47,6 +47,8 @@ type BoardProps = {
   onPress?: (sq: Square) => boolean
   /** Se suelta: `to` = casilla de destino (la misma si fue un clic, `null` si fuera del tablero). */
   onRelease?: (from: Square, to: Square | null) => void
+  /** Clase CSS extra (p. ej. 'mini' para un tablero pequeño de solo lectura). */
+  className?: string
 }
 
 /** Estado del arrastre en curso. x/y son coordenadas de la ventana (clientX/clientY). */
@@ -79,6 +81,7 @@ export function Board({
   checkSquare = null,
   onPress,
   onRelease,
+  className,
 }: BoardProps) {
   // `useRef` guarda una referencia al <div> del tablero (para medir su tamaño).
   // `useState` guarda datos del componente; al cambiarlos, React lo vuelve a pintar.
@@ -143,7 +146,7 @@ export function Board({
   return (
     <div
       ref={boardRef}
-      className={`board${drag?.moved ? ' dragging' : ''}`}
+      className={['board', className, drag?.moved && 'dragging'].filter(Boolean).join(' ')}
       aria-label="Tablero de ajedrez"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

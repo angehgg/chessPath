@@ -1,0 +1,98 @@
+.opening-map {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  /* Que el scroll horizontal no se lleve también la página en móvil. */
+  overscroll-behavior-x: contain;
+}
+
+.opening-map svg {
+  display: block;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--map-line);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.edge.active {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.node {
+  cursor: pointer;
+}
+
+.node .hit {
+  fill: transparent;
+}
+
+.node .dot {
+  stroke: var(--text-h);
+  stroke-width: 2;
+  transition: r 0.15s;
+}
+
+.node.white-move .dot {
+  fill: #fbf8f3;
+}
+
+.node.black-move .dot {
+  fill: #2a2420;
+}
+
+.node.root .dot {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.node.on-path .dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.node.selected .dot {
+  stroke: var(--accent);
+  stroke-width: 4;
+  r: 11px;
+}
+
+.node:hover .dot {
+  stroke: var(--accent);
+}
+
+.node text {
+  text-anchor: middle;
+  fill: var(--text);
+  font-size: 13px;
+  user-select: none;
+}
+
+.node .san {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.node.on-path .san,
+.node.selected .san {
+  fill: var(--text-h);
+  font-weight: 700;
+}
+
+.node .name {
+  fill: var(--accent);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.node .line-name {
+  text-anchor: start;
+  fill: var(--text-h);
+  font-weight: 600;
+  font-size: 14px;
+}
