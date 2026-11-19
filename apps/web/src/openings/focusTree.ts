@@ -46,14 +46,17 @@ export function movesToEnd(node: OpeningNode): number {
 const sideColumn = (i: number) => (i % 2 === 0 ? i / 2 + 1 : -(i + 1) / 2)
 
 /** Cuántas columnas hacen falta a cada lado del tronco para cualquier selección. */
-export function sideSpan(root: OpeningNode): number {
-  let span = 0
+export function sideSpan(root: OpeningNode): { left: number; right: number } {
+  let left = 0
+  let right = 0
   const visit = (n: OpeningNode) => {
-    span = Math.max(span, Math.ceil((n.children.length - 1) / 2))
+    const alternatives = n.children.length - 1 // las que quedan plegadas
+    right = Math.max(right, Math.ceil(alternatives / 2))
+    left = Math.max(left, Math.floor(alternatives / 2))
     n.children.forEach(visit)
   }
   visit(root)
-  return span
+  return { left, right }
 }
 
 export function layoutFocused(selected: OpeningNode): FocusCell[] {
