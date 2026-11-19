@@ -24,6 +24,12 @@
   stroke-width: 4;
 }
 
+.edge.played {
+  stroke: var(--accent);
+  stroke-width: 6;
+  opacity: 0.55;
+}
+
 .node {
   cursor: pointer;
 }
@@ -95,4 +101,40 @@
   fill: var(--text-h);
   font-weight: 600;
   font-size: 14px;
+}
+
+/* A.5 — Marcador de la reproducción: un halo que late sobre el nodo actual. */
+.node.playhead .dot {
+  stroke: var(--accent);
+  stroke-width: 4;
+  r: 11px;
+}
+
+.node .halo {
+  fill: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.node.playhead .halo {
+  animation: halo 1.2s ease-out infinite;
+}
+
+@keyframes halo {
+  from {
+    opacity: 0.45;
+    r: 10px;
+  }
+  to {
+    opacity: 0;
+    r: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node.playhead .halo {
+    animation: none;
+    opacity: 0.25;
+    r: 18px;
+  }
 }

@@ -5,7 +5,7 @@
 // - fila = cada hoja (final de variante) ocupa una fila nueva; un nodo interior
 //   se queda en la fila de su primer hijo, así la línea principal es recta.
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { moveLabel, type OpeningNode, type OpeningTree } from '../openings/tree'
 import './OpeningMap.css'
 
@@ -53,12 +53,36 @@ function splitName(name: string): string[] {
 type OpeningMapProps = {
   tree: OpeningTree
   selectedId: string
+  /** Nodo que se está mostrando durante la reproducción automática (o `null`). */
+  playheadId?: string | null
   onSelect: (node: OpeningNode) => void
 }
 
-export function OpeningMap({ tree, selectedId, onSelect }: OpeningMapProps) {
+export function OpeningMap({ tree, selectedId, playheadId = null, onSelect }: OpeningMapProps) {
   const placed = useMemo(() => layout(tree.root), [tree])
   const byId = useMemo(() => new Map(placed.map((p) => [p.node.id, p])), [placed])
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  // Si el nodo activo queda fuera de la parte visible del mapa, desplazamos el scroll
+  // horizontal para centrarlo. (Leer refs está bien dentro de un efecto.)
+  const focusId = playheadId ?? selectedId
+  useEffect(() => {
+    const container = containerRef.current
+    const p = byId.get(focusId)
+    if (!container || !p) return
+    const margin = 60
+    const visibleLeft = container.scrollLeft + margin
+    const visibleRight = container.scrollLeft + container.clientWidth - margin
+    if (p.x < visibleLeft || p.x > visibleRight) {
+      container.scrollTo({ left: p.x - container.clientWidth / 2, behavior: 'smooth' })
+    }
+  }, [focusId, byId])
+
+  // Camino ya recorrido por la reproducción.
+  const played = new Set<string>()
+  if (playheadId !== null) {
+    for (let n = tree.nodes.get(playheadId) ?? null; n !== null; n = n.parent) played.add(n.id)
+  }
 
   // Nodos en el camino hacia el seleccionado: se resaltan.
   const onPath = new Set<string>()
@@ -68,7 +92,12 @@ export function OpeningMap({ tree, selectedId, onSelect }: OpeningMapProps) {
   const height = Math.max(...placed.map((p) => p.y)) + PAD_Y + 20
 
   return (
-    <div className="opening-map" role="tree" aria-label={`Esquema de la ${tree.data.name}`}>
+    <div
+      ref={containerRef}
+      className="opening-map"
+      role="tree"
+      aria-label={`Esquema de la ${tree.data.name}`}
+    >
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         {/* 1) Las líneas que unen los nodos (debajo de todo). */}
         {placed.map((p) =>
@@ -76,11 +105,12 @@ export function OpeningMap({ tree, selectedId, onSelect }: OpeningMapProps) {
             const c = byId.get(child.id)
             if (!c) return null
             const active = onPath.has(child.id)
+            const classes = ['edge', active && 'active', played.has(child.id) && 'played']
             return (
               <path
                 key={child.id}
                 d={edgePath(p, c)}
-                className={`edge${active ? ' active' : ''}`}
+                className={classes.filter(Boolean).join(' ')}
               />
             )
           }),
@@ -99,6 +129,7 @@ export function OpeningMap({ tree, selectedId, onSelect }: OpeningMapProps) {
             named && 'named',
             onPath.has(node.id) && 'on-path',
             selected && 'selected',
+            node.id === playheadId && 'playhead',
           ]
             .filter(Boolean)
             .join(' ')
@@ -114,6 +145,7 @@ export function OpeningMap({ tree, selectedId, onSelect }: OpeningMapProps) {
             >
               {/* Zona de clic más grande que el punto. */}
               <rect className="hit" x={-COL / 2} y={-ROW / 2} width={COL} height={ROW} />
+              <circle className="halo" r={10} />
               <circle className="dot" r={named || isRoot ? 9 : 6} />
               <text className="san" y={-16}>
                 {isRoot ? 'Inicio' : moveLabel(node)}
