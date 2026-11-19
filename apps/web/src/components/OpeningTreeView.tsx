@@ -5,15 +5,15 @@
 // donde cada miniatura se coloca con coordenadas absolutas, y un <svg> debajo
 // que dibuja los conectores.
 
-import { useEffect, useMemo, useRef } from 'react'
+import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
 import { layoutTree, type TreeCell } from '../openings/layout'
 import { moveLabel, type OpeningNode, type OpeningTree } from '../openings/tree'
 import { Board } from './Board'
 import './OpeningTreeView.css'
 
-const THUMB = 92 // lado de cada miniatura (px)
-const GAP_X = 92 // hueco entre columnas (ahí van los nombres de las variantes)
-const GAP_Y = 44 // hueco entre filas (ahí van los conectores)
+const THUMB = 120 // lado de cada miniatura (px)
+const GAP_X = 100 // hueco entre columnas (ahí van los nombres de las variantes)
+const GAP_Y = 52 // hueco entre filas (ahí van los conectores)
 const PAD = 24
 const COL = THUMB + GAP_X
 const ROW = THUMB + GAP_Y
@@ -61,6 +61,10 @@ export function OpeningTreeView({
   const cells = useMemo(() => layoutTree(tree.root), [tree])
   const byId = useMemo(() => new Map(cells.map((c) => [c.node.id, c])), [cells])
   const scrollRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  // Arrastre para desplazar el árbol. Se guarda en un ref (no en estado) porque no
+  // hace falta repintar nada mientras se arrastra: solo se mueve el scroll.
+  const pan = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   const flipped = tree.data.side === 'b'
   const width = PAD * 2 + Math.max(...cells.map((c) => c.col)) * COL + THUMB + GAP_X
@@ -77,15 +81,32 @@ export function OpeningTreeView({
   const onPath = ancestors(selectedId)
   const played = ancestors(playheadId)
 
+  // Al abrir, centrar la posición elegida (sin animación). `centered` recuerda que
+  // ya se hizo, para que el efecto no vuelva a centrar cada vez que cambia algo.
+  const centered = useRef(false)
+  useEffect(() => {
+    const box = scrollRef.current
+    const canvas = canvasRef.current
+    const c = byId.get(selectedId)
+    if (centered.current || !box || !canvas || !c) return
+    centered.current = true
+    box.scrollTo({
+      left: canvas.offsetLeft + left(c) + THUMB / 2 - box.clientWidth / 2,
+      top: canvas.offsetTop + top(c) - box.clientHeight / 3,
+    })
+  }, [selectedId, byId])
+
   // Mantener a la vista el nodo activo (el de la reproducción o el elegido).
   const focusId = playheadId ?? selectedId
   useEffect(() => {
     const box = scrollRef.current
+    const canvas = canvasRef.current
     const c = byId.get(focusId)
-    if (!box || !c) return
+    if (!box || !canvas || !c) return
     const margin = 40
-    const x = left(c)
-    const y = top(c)
+    // Posición de la miniatura dentro del área con scroll (el lienzo tiene márgenes).
+    const x = canvas.offsetLeft + left(c)
+    const y = canvas.offsetTop + top(c)
     const outX =
       x < box.scrollLeft + margin || x + THUMB > box.scrollLeft + box.clientWidth - margin
     const outY = y < box.scrollTop + margin || y + THUMB > box.scrollTop + box.clientHeight - margin
@@ -98,78 +119,118 @@ export function OpeningTreeView({
     }
   }, [focusId, byId])
 
+  // Pulsar en una zona vacía (no en una miniatura) y arrastrar mueve el árbol.
+  // En pantallas táctiles el navegador ya desplaza con el dedo, así que solo ratón/lápiz.
+  function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || e.pointerType === 'touch') return
+    if ((e.target as Element).closest('.tree-node')) return
+    e.preventDefault() // que no seleccione texto
+    e.currentTarget.setPointerCapture(e.pointerId)
+    e.currentTarget.classList.add('panning')
+    pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+  }
+
+  function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    const p = pan.current
+    if (p === null || e.pointerId !== p.pointerId) return
+    e.currentTarget.scrollLeft -= e.clientX - p.x
+    e.currentTarget.scrollTop -= e.clientY - p.y
+    pan.current = { ...p, x: e.clientX, y: e.clientY }
+  }
+
+  function endPan(e: PointerEvent<HTMLDivElement>) {
+    if (pan.current?.pointerId !== e.pointerId) return
+    pan.current = null
+    e.currentTarget.classList.remove('panning')
+  }
+
   return (
-    <div ref={scrollRef} className="tree-scroll">
-      <div className="tree-canvas" style={{ width, height }}>
-        {/* 1) Conectores, por debajo de las miniaturas. */}
-        <svg className="tree-links" width={width} height={height} aria-hidden="true">
+    <div
+      ref={scrollRef}
+      className="tree-scroll"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endPan}
+      onPointerCancel={endPan}
+    >
+      {/* Márgenes laterales de medio panel: así cualquier miniatura se puede centrar. */}
+      <div className="tree-pad">
+        <div ref={canvasRef} className="tree-canvas" style={{ width, height }}>
+          {/* 1) Conectores, por debajo de las miniaturas. */}
+          <svg className="tree-links" width={width} height={height} aria-hidden="true">
+            {cells.map((c) => {
+              const parent = c.node.parent && byId.get(c.node.parent.id)
+              if (!parent) return null
+              const classes = [
+                'link',
+                onPath.has(c.node.id) && 'on-path',
+                played.has(c.node.id) && 'played',
+              ]
+              return (
+                <path
+                  key={c.node.id}
+                  d={connectorPath(parent, c)}
+                  className={classes.filter(Boolean).join(' ')}
+                />
+              )
+            })}
+          </svg>
+
+          {/* 2) Miniaturas. */}
           {cells.map((c) => {
-            const parent = c.node.parent && byId.get(c.node.parent.id)
-            if (!parent) return null
+            const { node } = c
+            const isRoot = node.parent === null
+            const label = isRoot ? 'Inicio' : moveLabel(node)
             const classes = [
-              'link',
-              onPath.has(c.node.id) && 'on-path',
-              played.has(c.node.id) && 'played',
+              'tree-node',
+              node.id === selectedId && 'selected',
+              onPath.has(node.id) && 'on-path',
+              node.id === playheadId && 'playhead',
             ]
             return (
-              <path
-                key={c.node.id}
-                d={connectorPath(parent, c)}
+              <button
+                key={node.id || 'root'}
+                type="button"
                 className={classes.filter(Boolean).join(' ')}
-              />
+                style={{ left: left(c), top: top(c), width: THUMB, height: THUMB }}
+                onClick={() => onSelect(node)}
+                aria-label={`${label}${node.name ? ` (${node.name})` : ''}`}
+                aria-pressed={node.id === selectedId}
+              >
+                <Board
+                  position={node.position}
+                  flipped={flipped}
+                  lastMove={node.move}
+                  className="mini thumb"
+                />
+                <span className={`move-badge ${node.ply % 2 === 1 ? 'white' : 'black'}`}>
+                  {label}
+                </span>
+              </button>
             )
           })}
-        </svg>
 
-        {/* 2) Miniaturas. */}
-        {cells.map((c) => {
-          const { node } = c
-          const isRoot = node.parent === null
-          const label = isRoot ? 'Inicio' : moveLabel(node)
-          const classes = [
-            'tree-node',
-            node.id === selectedId && 'selected',
-            onPath.has(node.id) && 'on-path',
-            node.id === playheadId && 'playhead',
-          ]
-          return (
-            <button
-              key={node.id || 'root'}
-              type="button"
-              className={classes.filter(Boolean).join(' ')}
-              style={{ left: left(c), top: top(c), width: THUMB, height: THUMB }}
-              onClick={() => onSelect(node)}
-              aria-label={`${label}${node.name ? ` (${node.name})` : ''}`}
-              aria-pressed={node.id === selectedId}
-            >
-              <Board
-                position={node.position}
-                flipped={flipped}
-                lastMove={node.move}
-                className="mini thumb"
-              />
-              <span className={`move-badge ${node.ply % 2 === 1 ? 'white' : 'black'}`}>
-                {label}
-              </span>
-            </button>
-          )
-        })}
-
-        {/* 3) Nombres de posiciones y variantes, a la derecha de su miniatura. */}
-        {cells.map((c) => {
-          const { name, lineName } = c.node
-          if (name === undefined && lineName === undefined) return null
-          return (
-            <div
-              key={`name-${c.node.id}`}
-              className="tree-name"
-              style={{ left: left(c) + THUMB + 10, top: top(c), width: GAP_X - 16, height: THUMB }}
-            >
-              {lineName && <span className="line-name">{lineName}</span>}
-              {name && name !== lineName && <span className="pos-name">{name}</span>}
-            </div>
-          )
-        })}
+          {/* 3) Nombres de posiciones y variantes, a la derecha de su miniatura. */}
+          {cells.map((c) => {
+            const { name, lineName } = c.node
+            if (name === undefined && lineName === undefined) return null
+            return (
+              <div
+                key={`name-${c.node.id}`}
+                className="tree-name"
+                style={{
+                  left: left(c) + THUMB + 10,
+                  top: top(c),
+                  width: GAP_X - 16,
+                  height: THUMB,
+                }}
+              >
+                {lineName && <span className="line-name">{lineName}</span>}
+                {name && name !== lineName && <span className="pos-name">{name}</span>}
+              </div>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
