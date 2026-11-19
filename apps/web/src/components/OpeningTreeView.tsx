@@ -12,7 +12,6 @@
 import {
   type PointerEvent,
   type ReactNode,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -39,6 +38,9 @@ const ROW = THUMB + GAP_Y
 const BIG = 280 // lado del tablero ampliado de la posición elegida
 const DETAIL_GAP = 28 // separación entre el tablero ampliado y su información
 const DETAIL_W = 440 // ancho de la información
+const LENS_Y = 200 // altura (px desde arriba del panel) a la que se ve siempre la posición ampliada
+
+type Box = { x: number; y: number; w: number; h: number }
 
 /**
  * Conector de padre a hijo: baja desde el centro inferior del padre, gira en mitad
@@ -148,23 +150,99 @@ export function OpeningTreeView({
   const onPath = ancestors(selectedId)
   const played = ancestors(playheadId)
 
-  // Al elegir una posición, llevarla arriba del panel (la primera vez, sin animación
-  // y centrando el árbol en horizontal). Durante la reproducción no se mueve: el
-  // tablero ampliado es el que muestra cada paso.
-  const selectedTop = PAD + selectedRow * ROW // las filas de arriba no cambian de alto
-  const firstScroll = useRef(true)
-  useEffect(() => {
+  /** Caja de los textos de cada miniatura (a su derecha, o a su izquierda en el lado izquierdo). */
+  const labelBox = (c: FocusCell) => {
+    const x = colLeft(c.col)
+    return {
+      x: c.col < 0 ? x - GAP_X + 6 : x + THUMB + 10,
+      y: rowTop(c.row),
+      w: GAP_X - 16,
+      h: THUMB,
+    }
+  }
+
+  // Dónde está cada elemento en el lienzo, para animar los cambios (ver efecto de abajo).
+  const geometry = new Map<string, Box>()
+  for (const c of cells) {
+    const r = rect(c)
+    geometry.set(`n:${c.node.id}`, { x: r.x, y: r.y, w: r.size, h: r.size })
+    geometry.set(`l:${c.node.id}`, labelBox(c))
+  }
+  geometry.set('detail', { x: detailLeft, y: rowTop(selectedRow), w: DETAIL_W, h: detailHeight })
+  const bigTop = rowTop(selectedRow)
+
+  // LENTE FIJA + TRANSICIONES.
+  // 1) Lente: al cambiar la posición ampliada, el scroll se ajusta al instante para que
+  //    quede siempre a la misma altura de la pantalla (no la buscas: viene a ti).
+  // 2) Transiciones (técnica FLIP): cada elemento sabe dónde se veía antes en pantalla y
+  //    dónde está ahora; se le pone una transformación que lo devuelve a su sitio anterior
+  //    y se anima hasta quitarla. Así todo se desliza en lugar de saltar.
+  // Se ejecuta tras cada render (sin lista de dependencias) y compara con el anterior.
+  const previous = useRef<{ geometry: Map<string, Box>; bigId: string } | null>(null)
+  useLayoutEffect(() => {
     const box = scrollRef.current
     const canvas = canvasRef.current
     if (!box || !canvas) return
-    const first = firstScroll.current
-    firstScroll.current = false
-    box.scrollTo({
-      left: first ? canvas.offsetLeft + trunkCenter - box.clientWidth / 2 : box.scrollLeft,
-      top: canvas.offsetTop + selectedTop - 48,
-      behavior: first ? 'instant' : 'smooth',
+    const before = previous.current
+    previous.current = { geometry, bigId: big.id }
+    const lensY = Math.min(LENS_Y, box.clientHeight * 0.25)
+    const lensTop = canvas.offsetTop + bigTop - lensY
+
+    if (before === null) {
+      // Primera vez: tronco centrado en horizontal y posición elegida en la lente.
+      box.scrollLeft = canvas.offsetLeft + trunkCenter - box.clientWidth / 2
+      box.scrollTop = lensTop
+      return
+    }
+
+    const oldScroll = { x: box.scrollLeft, y: box.scrollTop }
+    if (before.bigId !== big.id) box.scrollTop = lensTop
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const options = { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+    // Desplazamiento en pantalla de un elemento entre antes y ahora.
+    const delta = (o: Box, n: Box) => ({
+      dx: o.x - oldScroll.x - (n.x - box.scrollLeft),
+      dy: o.y - oldScroll.y - (n.y - box.scrollTop),
     })
-  }, [selectedTop, trunkCenter])
+    let moved = false
+    for (const el of canvas.querySelectorAll<HTMLElement>('[data-geo]')) {
+      const key = el.dataset.geo ?? ''
+      const o = before.geometry.get(key)
+      const n = geometry.get(key)
+      if (!n) continue
+      if (!o) {
+        el.animate([{ opacity: 0 }, { opacity: 1 }], options) // aparece: fundido
+        continue
+      }
+      const { dx, dy } = delta(o, n)
+      // Solo las miniaturas cambian de tamaño; los textos solo se desplazan.
+      const scale = key.startsWith('n:') ? o.w / n.w : 1
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && scale === 1) continue
+      moved = true
+      el.animate(
+        [
+          { transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+          { transformOrigin: '0 0', transform: 'none' },
+        ],
+        options,
+      )
+    }
+    // Los conectores no se pueden deformar uno a uno: se desplazan con el tronco y se funden.
+    const rootOld = before.geometry.get('n:')
+    const rootNew = geometry.get('n:')
+    const links = canvas.querySelector('.tree-links')
+    if (moved && links && rootOld && rootNew) {
+      const { dx, dy } = delta(rootOld, rootNew)
+      links.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)`, opacity: 0.4 },
+          { transform: 'none', opacity: 1 },
+        ],
+        options,
+      )
+    }
+  })
 
   // Pulsar en una zona vacía y arrastrar mueve el árbol (solo ratón/lápiz;
   // en pantallas táctiles el navegador ya desplaza con el dedo).
@@ -243,6 +321,7 @@ export function OpeningTreeView({
               return (
                 <div
                   key={node.id || 'root'}
+                  data-geo={`n:${node.id}`}
                   className="tree-node big selected"
                   style={{ left: r.x, top: r.y, width: r.size, height: r.size }}
                 >
@@ -268,6 +347,7 @@ export function OpeningTreeView({
             return (
               <button
                 key={node.id || 'root'}
+                data-geo={`n:${node.id}`}
                 type="button"
                 className={classes.filter(Boolean).join(' ')}
                 style={{ left: r.x, top: r.y, width: r.size, height: r.size }}
@@ -294,13 +374,8 @@ export function OpeningTreeView({
             const { node } = c
             if (node === big && !c.folded) return null // su información va en el detalle
             const onLeft = c.col < 0
-            const x = colLeft(c.col)
-            const style = {
-              left: onLeft ? x - GAP_X + 6 : x + THUMB + 10,
-              top: rowTop(c.row),
-              width: GAP_X - 16,
-              height: THUMB,
-            }
+            const b = labelBox(c)
+            const style = { left: b.x, top: b.y, width: b.w, height: b.h }
             if (c.folded) {
               const variants = countVariants(node)
               const names = variantNames(node)
@@ -308,6 +383,7 @@ export function OpeningTreeView({
               return (
                 <div
                   key={`name-${node.id}`}
+                  data-geo={`l:${node.id}`}
                   className={`tree-name folded-info${onLeft ? ' on-left' : ''}`}
                   style={style}
                 >
@@ -326,7 +402,12 @@ export function OpeningTreeView({
             const { name, lineName } = node
             if (name === undefined && lineName === undefined) return null
             return (
-              <div key={`name-${node.id}`} className="tree-name" style={style}>
+              <div
+                key={`name-${node.id}`}
+                data-geo={`l:${node.id}`}
+                className="tree-name"
+                style={style}
+              >
                 {lineName && <span className="line-name">{lineName}</span>}
                 {name && name !== lineName && <span className="pos-name">{name}</span>}
               </div>
@@ -336,6 +417,7 @@ export function OpeningTreeView({
           {/* 4) Información de la posición elegida, en el hueco a su derecha. */}
           <div
             ref={detailRef}
+            data-geo="detail"
             className="tree-detail"
             style={{ left: detailLeft, top: rowTop(selectedRow), width: DETAIL_W }}
           >

@@ -16,10 +16,12 @@
   user-select: none;
 }
 
-/* El lienzo es simétrico (tronco en el centro): centrado si cabe, con scroll si no. */
+/* El lienzo es simétrico (tronco en el centro): centrado si cabe, con scroll si no.
+   Margen arriba y abajo para que cualquier fila pueda quedar a la altura de la lente. */
 .tree-pad {
   width: max-content;
   margin-inline: auto;
+  padding-block: 200px 70svh;
 }
 
 .tree-canvas {
