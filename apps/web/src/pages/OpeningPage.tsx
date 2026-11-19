@@ -4,7 +4,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { Board } from '../components/Board'
 import { Icon } from '../components/Icon'
 import { Link } from '../components/Link'
-import { OpeningMap } from '../components/OpeningMap'
+import { OpeningTreeView } from '../components/OpeningTreeView'
 import { findOpening } from '../openings'
 import { playbackReducer } from '../openings/playback'
 import { moveLabel, nearestName, type OpeningNode, pathText, pathTo } from '../openings/tree'
@@ -97,117 +97,121 @@ export function OpeningPage({ id }: { id: string }) {
         <p className="summary">{data.summary}</p>
       </header>
 
-      <OpeningMap
-        tree={tree}
-        selectedId={target.id}
-        playheadId={playback ? shown.id : null}
-        onSelect={select}
-      />
-      <p className="hint">Pulsa cualquier punto del esquema para ver esa posición.</p>
-
-      <section className="detail" aria-live="polite">
-        <Board
-          position={shown.position}
-          flipped={data.side === 'b'}
-          lastMove={shown.move}
-          className="mini"
-        />
-        <div className="detail-text">
-          <h2>{title}</h2>
-          {shown.parent !== null && <p className="current-move">{moveLabel(shown)}</p>}
-          <p className="moves">{shown.parent === null ? 'Posición inicial' : pathText(shown)}</p>
-          {shown.comment && <p className="comment">{shown.comment}</p>}
-
-          {playback === null ? (
-            path.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary play-button"
-                onClick={() => dispatch({ type: 'start', total: path.length })}
-              >
-                <span className="play-label">
-                  <Icon name="play" /> Ver cómo se llega
-                </span>
-                <span className="btn-sub">{path.length} jugadas desde el inicio</span>
-              </button>
-            )
-          ) : (
-            <div className="player">
-              <div
-                className="progress"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={playback.total}
-                aria-valuenow={playback.step}
-              >
-                <div
-                  className="progress-bar"
-                  style={{ width: `${(playback.step / playback.total) * 100}%` }}
-                />
-              </div>
-              <p className="progress-text">
-                Jugada {playback.step} de {playback.total}
-                {playback.step === playback.total && ' · ¡has llegado!'}
-              </p>
-              <div className="controls">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => dispatch({ type: 'first' })}
-                  aria-label="Al inicio"
-                  title="Al inicio (Inicio)"
-                >
-                  <Icon name="first" />
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => dispatch({ type: 'prev' })}
-                  aria-label="Jugada anterior"
-                  title="Anterior (←)"
-                >
-                  <Icon name="prev" />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => dispatch({ type: 'toggle' })}
-                  aria-label={playback.playing ? 'Pausar' : 'Reproducir'}
-                  title="Reproducir / pausar (espacio)"
-                >
-                  <Icon name={playback.playing ? 'pause' : 'play'} />
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => dispatch({ type: 'next' })}
-                  aria-label="Jugada siguiente"
-                  title="Siguiente (→)"
-                >
-                  <Icon name="next" />
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => dispatch({ type: 'last' })}
-                  aria-label="Al final"
-                  title="Al final (Fin)"
-                >
-                  <Icon name="last" />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => dispatch({ type: 'stop' })}
-                  title="Cerrar (Esc)"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          )}
+      <div className="opening-layout">
+        <div className="tree-column">
+          <p className="hint">Pulsa cualquier posición del árbol para verla en detalle.</p>
+          <OpeningTreeView
+            tree={tree}
+            selectedId={target.id}
+            playheadId={playback ? shown.id : null}
+            onSelect={select}
+          />
         </div>
-      </section>
+
+        <section className="detail" aria-live="polite">
+          <Board
+            position={shown.position}
+            flipped={data.side === 'b'}
+            lastMove={shown.move}
+            className="mini"
+          />
+          <div className="detail-text">
+            <h2>{title}</h2>
+            {shown.parent !== null && <p className="current-move">{moveLabel(shown)}</p>}
+            <p className="moves">{shown.parent === null ? 'Posición inicial' : pathText(shown)}</p>
+            {shown.comment && <p className="comment">{shown.comment}</p>}
+
+            {playback === null ? (
+              path.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary play-button"
+                  onClick={() => dispatch({ type: 'start', total: path.length })}
+                >
+                  <span className="play-label">
+                    <Icon name="play" /> Ver cómo se llega
+                  </span>
+                  <span className="btn-sub">{path.length} jugadas desde el inicio</span>
+                </button>
+              )
+            ) : (
+              <div className="player">
+                <div
+                  className="progress"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={playback.total}
+                  aria-valuenow={playback.step}
+                >
+                  <div
+                    className="progress-bar"
+                    style={{ width: `${(playback.step / playback.total) * 100}%` }}
+                  />
+                </div>
+                <p className="progress-text">
+                  Jugada {playback.step} de {playback.total}
+                  {playback.step === playback.total && ' · ¡has llegado!'}
+                </p>
+                <div className="controls">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => dispatch({ type: 'first' })}
+                    aria-label="Al inicio"
+                    title="Al inicio (Inicio)"
+                  >
+                    <Icon name="first" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => dispatch({ type: 'prev' })}
+                    aria-label="Jugada anterior"
+                    title="Anterior (←)"
+                  >
+                    <Icon name="prev" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => dispatch({ type: 'toggle' })}
+                    aria-label={playback.playing ? 'Pausar' : 'Reproducir'}
+                    title="Reproducir / pausar (espacio)"
+                  >
+                    <Icon name={playback.playing ? 'pause' : 'play'} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => dispatch({ type: 'next' })}
+                    aria-label="Jugada siguiente"
+                    title="Siguiente (→)"
+                  >
+                    <Icon name="next" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => dispatch({ type: 'last' })}
+                    aria-label="Al final"
+                    title="Al final (Fin)"
+                  >
+                    <Icon name="last" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => dispatch({ type: 'stop' })}
+                    title="Cerrar (Esc)"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
     </main>
   )
 }
