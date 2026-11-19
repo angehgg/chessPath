@@ -2,12 +2,22 @@
 // - Tronco (columna central): todas las jugadas del camino elegido, con su miniatura.
 // - A los lados: las otras opciones de cada bifurcación, plegadas en una tarjeta.
 //   Al pulsar una, pasa a ser el camino desplegado y la anterior se pliega.
+// - La posición elegida se amplía dentro del tronco y su información (`detail`)
+//   ocupa el hueco de su derecha. Su fila crece y las de debajo bajan.
 //
 // Estructura: un contenedor con scroll; dentro, un lienzo con `position: relative`
 // donde cada miniatura se coloca con coordenadas absolutas, y un <svg> debajo
 // que dibuja los conectores.
 
-import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
+import {
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   countVariants,
   type FocusCell,
@@ -26,14 +36,22 @@ const GAP_Y = 52 // hueco entre filas (ahí van los conectores)
 const PAD = 8 // margen del árbol con los bordes del panel
 const COL = THUMB + GAP_X
 const ROW = THUMB + GAP_Y
+const BIG = 280 // lado del tablero ampliado de la posición elegida
+const DETAIL_GAP = 28 // separación entre el tablero ampliado y su información
+const DETAIL_W = 440 // ancho de la información
 
 /**
  * Conector de padre a hijo: baja desde el centro inferior del padre, gira en mitad
  * del hueco y entra por el centro superior del hijo (con esquinas redondeadas).
  */
-function connectorPath(x1: number, y1: number, x2: number, y2: number): string {
+function connectorPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  midY = (y1 + y2) / 2, // altura del tramo horizontal
+): string {
   if (x1 === x2) return `M ${x1} ${y1} V ${y2}`
-  const midY = (y1 + y2) / 2
   const r = Math.min(12, Math.abs(x2 - x1) / 2, (y2 - y1) / 2)
   const dir = x2 > x1 ? 1 : -1
   return [
@@ -49,26 +67,61 @@ function connectorPath(x1: number, y1: number, x2: number, y2: number): string {
 type OpeningTreeViewProps = {
   tree: OpeningTree
   selectedId: string
+  /** Nodo que se ve en el tablero ampliado (durante la reproducción, el de cada paso). */
+  shownId?: string
   /** Nodo mostrado durante la reproducción automática (o `null`). */
   playheadId?: string | null
   onSelect: (node: OpeningNode) => void
+  /** Información de la posición elegida, que se coloca a la derecha del tablero ampliado. */
+  detail: ReactNode
 }
 
 export function OpeningTreeView({
   tree,
   selectedId,
+  shownId,
   playheadId = null,
   onSelect,
+  detail,
 }: OpeningTreeViewProps) {
   const selected = tree.nodes.get(selectedId) ?? tree.root
-  const cells = useMemo(() => layoutFocused(selected), [selected])
+  const shown = (shownId !== undefined && tree.nodes.get(shownId)) || selected
+  // La posición ampliada: la elegida o, durante la reproducción, la de cada paso
+  // (siempre está en el tronco, porque es una jugada del camino hasta la elegida).
+  const big = shown
+  // Las opciones plegadas de la fila ampliada (alternativas a esa jugada) no se dibujan:
+  // dejan libre el hueco de la derecha y ya aparecen dentro del detalle.
+  const cells = useMemo(
+    () => layoutFocused(selected).filter((c) => !(c.folded && c.row === big.ply)),
+    [selected, big],
+  )
   const byId = useMemo(() => new Map(cells.map((c) => [c.node.id, c])), [cells])
   // Columnas a cada lado: fijas para toda la apertura, así el tronco no se mueve.
   const span = useMemo(() => sideSpan(tree.root), [tree])
   // A cada lado se deja sitio para los nombres solo si ese lado tiene columnas.
   const marginLeft = PAD + (span.left > 0 ? GAP_X : 0)
-  const left = (c: FocusCell) => marginLeft + (c.col + span.left) * COL
-  const top = (c: FocusCell) => PAD + c.row * ROW
+  const colLeft = (col: number) => marginLeft + (col + span.left) * COL
+  const trunkCenter = colLeft(0) + THUMB / 2
+
+  // Alto de la información (se mide en el navegador): la fila elegida crece si hace falta.
+  const detailRef = useRef<HTMLDivElement>(null)
+  const [detailHeight, setDetailHeight] = useState(BIG)
+  useLayoutEffect(() => {
+    const el = detailRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setDetailHeight(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const selectedRow = big.ply
+  const selectedHeight = Math.max(BIG, detailHeight)
+  const rowTop = (row: number) => PAD + row * ROW + (row > selectedRow ? selectedHeight - THUMB : 0)
+
+  /** Rectángulo de cada miniatura (la elegida es más grande y va centrada en el tronco). */
+  const rect = (c: FocusCell) =>
+    !c.folded && c.node === big
+      ? { x: trunkCenter - BIG / 2, y: rowTop(c.row), size: BIG }
+      : { x: colLeft(c.col), y: rowTop(c.row), size: THUMB }
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -76,8 +129,13 @@ export function OpeningTreeView({
   const pan = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   const flipped = tree.data.side === 'b'
-  const width = marginLeft + (span.left + span.right) * COL + THUMB + GAP_X + PAD
-  const height = PAD * 2 + Math.max(...cells.map((c) => c.row)) * ROW + THUMB
+  const detailLeft = trunkCenter + BIG / 2 + DETAIL_GAP
+  const width = Math.max(
+    marginLeft + (span.left + span.right) * COL + THUMB + GAP_X + PAD,
+    detailLeft + DETAIL_W + PAD,
+  )
+  const lastRow = Math.max(...cells.map((c) => c.row))
+  const height = rowTop(lastRow) + (lastRow === selectedRow ? selectedHeight : THUMB) + PAD
 
   // Camino hasta la posición elegida y tramo ya reproducido.
   const ancestors = (id: string | null) => {
@@ -90,38 +148,29 @@ export function OpeningTreeView({
   const onPath = ancestors(selectedId)
   const played = ancestors(playheadId)
 
-  // Mantener a la vista el nodo activo (el de la reproducción o el elegido).
-  // La primera vez, sin animación y centrado.
-  const focusId = playheadId ?? selectedId
+  // Al elegir una posición, llevarla arriba del panel (la primera vez, sin animación
+  // y centrando el árbol en horizontal). Durante la reproducción no se mueve: el
+  // tablero ampliado es el que muestra cada paso.
+  const selectedTop = PAD + selectedRow * ROW // las filas de arriba no cambian de alto
   const firstScroll = useRef(true)
   useEffect(() => {
     const box = scrollRef.current
     const canvas = canvasRef.current
-    const c = byId.get(focusId)
-    if (!box || !canvas || !c) return
-    const margin = 40
-    const x = canvas.offsetLeft + marginLeft + (c.col + span.left) * COL
-    const y = canvas.offsetTop + PAD + c.row * ROW
+    if (!box || !canvas) return
     const first = firstScroll.current
     firstScroll.current = false
-    const outX =
-      first || x < box.scrollLeft + margin || x + THUMB > box.scrollLeft + box.clientWidth - margin
-    const outY =
-      first || y < box.scrollTop + margin || y + THUMB > box.scrollTop + box.clientHeight - margin
-    if (outX || outY) {
-      box.scrollTo({
-        left: outX ? x - box.clientWidth / 2 + THUMB / 2 : box.scrollLeft,
-        top: outY ? y - box.clientHeight / 3 : box.scrollTop,
-        behavior: first ? 'instant' : 'smooth',
-      })
-    }
-  }, [focusId, byId, span, marginLeft])
+    box.scrollTo({
+      left: first ? canvas.offsetLeft + trunkCenter - box.clientWidth / 2 : box.scrollLeft,
+      top: canvas.offsetTop + selectedTop - 48,
+      behavior: first ? 'instant' : 'smooth',
+    })
+  }, [selectedTop, trunkCenter])
 
   // Pulsar en una zona vacía y arrastrar mueve el árbol (solo ratón/lápiz;
   // en pantallas táctiles el navegador ya desplaza con el dedo).
   function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 || e.pointerType === 'touch') return
-    if ((e.target as Element).closest('.tree-node')) return
+    if ((e.target as Element).closest('.tree-node, .tree-detail')) return
     e.preventDefault() // que no seleccione texto
     e.currentTarget.setPointerCapture(e.pointerId)
     e.currentTarget.classList.add('panning')
@@ -156,8 +205,13 @@ export function OpeningTreeView({
           {/* 1) Conectores, por debajo de las miniaturas. */}
           <svg className="tree-links" width={width} height={height} aria-hidden="true">
             {cells.map((c) => {
-              const parent = c.node.parent && byId.get(c.node.parent.id)
-              if (!parent) return null
+              const parentCell = c.node.parent && byId.get(c.node.parent.id)
+              if (!parentCell) return null
+              const from = rect(parentCell)
+              const to = rect(c)
+              // Desde la fila ampliada, el giro va por debajo de toda la fila (no tras el detalle).
+              const fromRowBottom =
+                parentCell.node === big ? rowTop(selectedRow) + selectedHeight : from.y + from.size
               const classes = [
                 'link',
                 c.folded && 'to-folded',
@@ -168,10 +222,11 @@ export function OpeningTreeView({
                 <path
                   key={c.node.id}
                   d={connectorPath(
-                    left(parent) + THUMB / 2,
-                    top(parent) + THUMB,
-                    left(c) + THUMB / 2,
-                    top(c),
+                    from.x + from.size / 2,
+                    from.y + from.size,
+                    to.x + to.size / 2,
+                    to.y,
+                    (fromRowBottom + to.y) / 2,
                   )}
                   className={classes.filter(Boolean).join(' ')}
                 />
@@ -179,9 +234,28 @@ export function OpeningTreeView({
             })}
           </svg>
 
-          {/* 2) Miniaturas (las plegadas, con aspecto de "montón"). */}
+          {/* 2) Miniaturas (las plegadas, con aspecto de "montón"). La elegida, ampliada. */}
           {cells.map((c) => {
             const { node } = c
+            const r = rect(c)
+            if (node === big && !c.folded) {
+              const label = shown.parent === null ? 'Inicio' : moveLabel(shown)
+              return (
+                <div
+                  key={node.id || 'root'}
+                  className="tree-node big selected"
+                  style={{ left: r.x, top: r.y, width: r.size, height: r.size }}
+                >
+                  <Board
+                    position={shown.position}
+                    flipped={flipped}
+                    lastMove={shown.move}
+                    className="mini thumb"
+                  />
+                  <span className="move-badge">{label}</span>
+                </div>
+              )
+            }
             const isRoot = node.parent === null
             const label = isRoot ? 'Inicio' : moveLabel(node)
             const classes = [
@@ -196,7 +270,7 @@ export function OpeningTreeView({
                 key={node.id || 'root'}
                 type="button"
                 className={classes.filter(Boolean).join(' ')}
-                style={{ left: left(c), top: top(c), width: THUMB, height: THUMB }}
+                style={{ left: r.x, top: r.y, width: r.size, height: r.size }}
                 onClick={() => onSelect(node)}
                 aria-label={`${label}${node.name ? ` (${node.name})` : ''}${c.folded ? ', desplegar' : ''}`}
                 aria-pressed={node.id === selectedId}
@@ -218,10 +292,12 @@ export function OpeningTreeView({
               A la derecha de la miniatura, salvo las plegadas de la izquierda. */}
           {cells.map((c) => {
             const { node } = c
+            if (node === big && !c.folded) return null // su información va en el detalle
             const onLeft = c.col < 0
+            const x = colLeft(c.col)
             const style = {
-              left: onLeft ? left(c) - GAP_X + 6 : left(c) + THUMB + 10,
-              top: top(c),
+              left: onLeft ? x - GAP_X + 6 : x + THUMB + 10,
+              top: rowTop(c.row),
               width: GAP_X - 16,
               height: THUMB,
             }
@@ -256,6 +332,15 @@ export function OpeningTreeView({
               </div>
             )
           })}
+
+          {/* 4) Información de la posición elegida, en el hueco a su derecha. */}
+          <div
+            ref={detailRef}
+            className="tree-detail"
+            style={{ left: detailLeft, top: rowTop(selectedRow), width: DETAIL_W }}
+          >
+            {detail}
+          </div>
         </div>
       </div>
     </div>
