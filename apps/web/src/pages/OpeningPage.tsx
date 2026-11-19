@@ -4,7 +4,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { Board } from '../components/Board'
 import { Icon } from '../components/Icon'
 import { Link } from '../components/Link'
-import { OpeningColumnsView } from '../components/OpeningColumnsView'
+import { OpeningTreeView } from '../components/OpeningTreeView'
 import { findOpening } from '../openings'
 import { playbackReducer } from '../openings/playback'
 import { moveLabel, nearestName, type OpeningNode, pathText, pathTo } from '../openings/tree'
@@ -100,9 +100,10 @@ export function OpeningPage({ id }: { id: string }) {
       <div className="opening-layout">
         <div className="tree-column">
           <p className="hint">
-            Elige un camino en cada columna. Pulsa una jugada para verla en detalle.
+            Pulsa una posición para verla. Las opciones plegadas a los lados se despliegan al
+            pulsarlas.
           </p>
-          <OpeningColumnsView
+          <OpeningTreeView
             tree={tree}
             selectedId={target.id}
             playheadId={playback ? shown.id : null}
