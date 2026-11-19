@@ -36,7 +36,7 @@
 .link {
   fill: none;
   stroke: var(--map-line);
-  stroke-width: 12;
+  stroke-width: 20;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -201,8 +201,8 @@
 }
 
 .link.to-folded {
-  stroke-width: 6;
-  stroke-dasharray: 2 12;
+  stroke-width: 12;
+  stroke-dasharray: 1 20;
 }
 
 .tree-name.on-left {
