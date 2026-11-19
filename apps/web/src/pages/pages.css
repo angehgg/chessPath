@@ -281,10 +281,6 @@
     grid-template-columns: 1fr;
   }
 
-  .tree-column .path-scroll {
-    height: 65svh;
-  }
-
   .opening-layout .detail {
     position: static;
   }
