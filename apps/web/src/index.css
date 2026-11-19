@@ -5,7 +5,7 @@
   --shadow: rgba(0, 0, 0, 0.18) 0 10px 30px -8px, rgba(0, 0, 0, 0.08) 0 4px 8px -2px;
   --shadow-strong: rgba(0, 0, 0, 0.25) 0 16px 36px -8px, rgba(0, 0, 0, 0.1) 0 6px 10px -2px;
   --panel: #fffdf9;
-  --accent: #2f7a4f;
+  --accent: #2563eb;
   --map-line: #d6cfc2;
   --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -25,7 +25,7 @@
     --shadow: rgba(0, 0, 0, 0.5) 0 10px 30px -8px, rgba(0, 0, 0, 0.3) 0 4px 8px -2px;
     --shadow-strong: rgba(0, 0, 0, 0.6) 0 16px 36px -8px, rgba(0, 0, 0, 0.35) 0 6px 10px -2px;
     --panel: #211f26;
-    --accent: #5fbf86;
+    --accent: #60a5fa;
     --map-line: #403c48;
   }
 }
