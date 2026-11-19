@@ -220,3 +220,99 @@
   font-size: 12px;
   opacity: 0.75;
 }
+
+/* --- Posición elegida: tablero ampliado e información a su derecha --- */
+.tree-node.big {
+  cursor: default;
+  z-index: 2;
+}
+
+.tree-node.big:hover {
+  transform: none;
+}
+
+.tree-node.big .move-badge {
+  top: -12px;
+  left: -8px;
+  font-size: 15px;
+  line-height: 24px;
+  padding: 1px 10px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.tree-detail {
+  position: absolute;
+  cursor: auto;
+  min-height: 280px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--map-line);
+  box-shadow: var(--shadow);
+}
+
+.tree-detail h2 {
+  margin: 0;
+  color: var(--text-h);
+}
+
+.siblings {
+  margin-top: 16px;
+}
+
+.siblings-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+}
+
+.siblings-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sibling {
+  display: grid;
+  grid-template-columns: 44px auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 10px 6px 6px;
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  background: var(--panel);
+  border: 1px solid var(--map-line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.sibling:hover,
+.sibling:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.sibling .board.mini {
+  grid-row: span 2;
+  width: 44px;
+  border-radius: 5px;
+}
+
+.sibling .board.mini .coord {
+  display: none;
+}
+
+.sibling-move {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.sibling-name {
+  font-size: 13px;
+}

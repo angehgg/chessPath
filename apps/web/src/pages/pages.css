@@ -248,51 +248,18 @@
 }
 
 .opening-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 16px;
-  align-items: start;
-}
-
-.tree-column {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-width: 0;
 }
 
-.tree-column .hint {
+.opening-layout .hint {
   margin: 0;
 }
 
-.tree-column .tree-scroll {
-  height: calc(100svh - 120px);
-  min-height: 420px;
-}
-
-.opening-layout .detail {
-  position: sticky;
-  top: 16px;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.opening-layout .detail .board.mini {
-  width: 100%;
-}
-
-@media (max-width: 900px) {
-  .opening-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .opening-layout .detail {
-    position: static;
-  }
-
-  .tree-column .tree-scroll {
-    height: 65svh;
-  }
+.opening-layout .tree-scroll {
+  height: calc(100svh - 80px);
+  min-height: 460px;
 }
 
 /* Controles del reproductor: iconos grandes y centrados en el panel. */
