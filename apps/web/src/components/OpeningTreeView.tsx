@@ -21,9 +21,9 @@ import { Board } from './Board'
 import './OpeningTreeView.css'
 
 const THUMB = 120 // lado de cada miniatura (px)
-const GAP_X = 120 // hueco entre columnas (ahí van los nombres)
+const GAP_X = 100 // hueco entre columnas (ahí van los nombres)
 const GAP_Y = 52 // hueco entre filas (ahí van los conectores)
-const PAD = 24
+const PAD = 8 // margen del árbol con los bordes del panel
 const COL = THUMB + GAP_X
 const ROW = THUMB + GAP_Y
 
@@ -65,7 +65,9 @@ export function OpeningTreeView({
   const byId = useMemo(() => new Map(cells.map((c) => [c.node.id, c])), [cells])
   // Columnas a cada lado: fijas para toda la apertura, así el tronco no se mueve.
   const span = useMemo(() => sideSpan(tree.root), [tree])
-  const left = (c: FocusCell) => PAD + (c.col + span) * COL
+  // A cada lado se deja sitio para los nombres solo si ese lado tiene columnas.
+  const marginLeft = PAD + (span.left > 0 ? GAP_X : 0)
+  const left = (c: FocusCell) => marginLeft + (c.col + span.left) * COL
   const top = (c: FocusCell) => PAD + c.row * ROW
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -74,7 +76,7 @@ export function OpeningTreeView({
   const pan = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   const flipped = tree.data.side === 'b'
-  const width = PAD * 2 + span * 2 * COL + THUMB
+  const width = marginLeft + (span.left + span.right) * COL + THUMB + GAP_X + PAD
   const height = PAD * 2 + Math.max(...cells.map((c) => c.row)) * ROW + THUMB
 
   // Camino hasta la posición elegida y tramo ya reproducido.
@@ -98,7 +100,7 @@ export function OpeningTreeView({
     const c = byId.get(focusId)
     if (!box || !canvas || !c) return
     const margin = 40
-    const x = canvas.offsetLeft + PAD + (c.col + span) * COL
+    const x = canvas.offsetLeft + marginLeft + (c.col + span.left) * COL
     const y = canvas.offsetTop + PAD + c.row * ROW
     const first = firstScroll.current
     firstScroll.current = false
@@ -113,7 +115,7 @@ export function OpeningTreeView({
         behavior: first ? 'instant' : 'smooth',
       })
     }
-  }, [focusId, byId, span])
+  }, [focusId, byId, span, marginLeft])
 
   // Pulsar en una zona vacía y arrastrar mueve el árbol (solo ratón/lápiz;
   // en pantallas táctiles el navegador ya desplaza con el dedo).

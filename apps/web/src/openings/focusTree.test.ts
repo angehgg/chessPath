@@ -58,9 +58,12 @@ describe('layoutFocused', () => {
   })
   it('las columnas no pasan del margen calculado', () => {
     const span = sideSpan(tree.root)
-    expect(span).toBe(2)
+    expect(span).toEqual({ left: 1, right: 2 })
     for (const n of tree.nodes.values()) {
-      for (const c of layoutFocused(n)) expect(Math.abs(c.col)).toBeLessThanOrEqual(span)
+      for (const c of layoutFocused(n)) {
+        expect(c.col).toBeGreaterThanOrEqual(-span.left)
+        expect(c.col).toBeLessThanOrEqual(span.right)
+      }
     }
   })
 })
