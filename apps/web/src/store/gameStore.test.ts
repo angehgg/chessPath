@@ -1,17 +1,17 @@
 import { currentPosition, squareFromName, toFen } from '@chesspath/engine'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { initialState, useGameStore } from './gameStore'
+import { initialState, localGame } from './gameStore'
 
 function sq(name: string) {
   const s = squareFromName(name)
   if (s === null) throw new Error(name)
   return s
 }
-const click = (name: string) => useGameStore.getState().clickSquare(sq(name))
-const state = () => useGameStore.getState()
+const click = (name: string) => localGame.getState().clickSquare(sq(name))
+const state = () => localGame.getState()
 const fen = () => toFen(currentPosition(state().game))
 
-beforeEach(() => useGameStore.setState(initialState))
+beforeEach(() => localGame.setState(initialState))
 
 describe('T5.2 store', () => {
   it('empieza con la posición inicial', () => {

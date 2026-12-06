@@ -2,7 +2,7 @@
 
 import { currentPosition, findKing, getRules, lastEntry } from '@chesspath/engine'
 import { useMemo } from 'react'
-import { useGameStore } from '../store/gameStore'
+import { type GameStore, localGame, useGame } from '../store/gameStore'
 import { Board } from './Board'
 
 const RESULT_TEXT = {
@@ -10,13 +10,20 @@ const RESULT_TEXT = {
   stalemate: () => 'Tablas por ahogado',
 }
 
-export function GameBoard() {
-  const game = useGameStore((s) => s.game)
-  const rulesId = useGameStore((s) => s.rulesId)
-  const flipped = useGameStore((s) => s.flipped)
-  const selected = useGameStore((s) => s.selected)
-  const pressSquare = useGameStore((s) => s.pressSquare)
-  const releaseSquare = useGameStore((s) => s.releaseSquare)
+type GameBoardProps = {
+  /** De qué partida leer (por defecto, la partida local). */
+  store?: GameStore
+  /** false = el tablero no responde (p. ej. mientras piensa Stockfish). */
+  canMove?: boolean
+}
+
+export function GameBoard({ store = localGame, canMove = true }: GameBoardProps) {
+  const game = useGame(store, (s) => s.game)
+  const rulesId = useGame(store, (s) => s.rulesId)
+  const flipped = useGame(store, (s) => s.flipped)
+  const selected = useGame(store, (s) => s.selected)
+  const pressSquare = useGame(store, (s) => s.pressSquare)
+  const releaseSquare = useGame(store, (s) => s.releaseSquare)
 
   const position = currentPosition(game)
   const rules = getRules(rulesId)
@@ -41,12 +48,12 @@ export function GameBoard() {
       <Board
         position={position}
         flipped={flipped}
-        selected={selected}
+        selected={canMove ? selected : null}
         targets={targets}
         lastMove={lastEntry(game)?.move ?? null}
         checkSquare={status.inCheck ? findKing(position, position.turn) : null}
-        onPress={pressSquare}
-        onRelease={releaseSquare}
+        onPress={canMove ? pressSquare : undefined}
+        onRelease={canMove ? releaseSquare : undefined}
       />
       <p className="status" role="status">
         {message}
