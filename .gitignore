@@ -2,3 +2,7 @@ TAREAS.md
 node_modules/ 
 dist/
 .env
+# Binarios de Stockfish: se copian desde node_modules (scripts/copy-stockfish.mjs)
+apps/web/public/stockfish/
+# Marcas de Windows en ficheros descargados (WSL)
+*:Zone.Identifier

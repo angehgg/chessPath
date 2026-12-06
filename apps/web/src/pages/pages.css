@@ -302,3 +302,271 @@
 .progress-text {
   text-align: center;
 }
+
+/* --- Menú: secciones «Jugar» y «Aperturas» --- */
+.menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-section-title {
+  margin: 0;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+/* --- Partida local: tablero a la izquierda, panel a la derecha --- */
+.play-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.play-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.play-panel {
+  flex-direction: column;
+  gap: 16px;
+  width: 300px;
+  flex-shrink: 0;
+}
+
+.play-panel .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+
+.move-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.move-list ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.move-list li {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  align-items: center;
+}
+
+.move-list li:nth-child(odd) {
+  background: color-mix(in srgb, var(--map-line) 30%, transparent);
+  border-radius: 6px;
+}
+
+.move-number {
+  font-family: var(--mono);
+  font-size: 14px;
+  opacity: 0.7;
+  padding-left: 6px;
+}
+
+.move-cell {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 15px;
+  text-align: left;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.move-cell:hover {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.move-cell.current {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.play-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.play-actions .btn {
+  flex: 1;
+  font-size: 15px;
+}
+
+@media (max-width: 900px) {
+  .play-layout {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .play-panel {
+    width: min(100%, 640px);
+    box-sizing: border-box;
+  }
+}
+
+/* --- Jugar contra Stockfish --- */
+.setup-panel {
+  flex-direction: column;
+  align-items: stretch; /* .detail usa flex-start: aquí las tarjetas ocupan todo el ancho */
+  gap: 20px;
+  width: min(100%, 760px);
+  align-self: center;
+  box-sizing: border-box;
+}
+
+.setup-panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.setup-panel legend {
+  margin-bottom: 10px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.choice-row {
+  display: flex;
+  gap: 8px;
+}
+
+.choice-row .choice {
+  flex: 1;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+
+.choice {
+  flex-direction: column;
+  font-size: 15px;
+}
+
+.choice-row .choice {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+/* Elección de color: rey blanco, interrogante o rey negro encima del texto. */
+.side-choice {
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.side-icon {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 5px;
+  border-radius: 50%;
+  /* Fondo de casilla clara: así el rey negro se ve también en modo oscuro. */
+  background: #eed9b6;
+}
+
+.side-icon.random {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: #120f17;
+}
+
+/* Tarjeta de nivel: miniatura arriba, nombre y Elo debajo. Los 5 en una fila. */
+.level-grid {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+}
+
+.level-choice {
+  gap: 8px;
+  padding: 12px 8px;
+}
+
+.level-image {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.level-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.level-name {
+  font-size: 17px;
+}
+
+.choice.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--bg));
+  font-weight: 700;
+}
+
+.start-button {
+  font-size: 18px;
+  font-weight: 700;
+  padding: 12px;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.engine-badge {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.engine-badge.error,
+.engine-note.error {
+  color: #dc2626;
+}
+
+.vs-title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.engine-note {
+  margin: -8px 0 0;
+  font-size: 15px;
+  min-height: 1.45em;
+}
+
+.credits {
+  margin: 8px 0 0;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.credits a {
+  color: var(--accent);
+}
