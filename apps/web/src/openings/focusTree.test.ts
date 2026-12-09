@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { espanola } from './espanola'
 import {
   countVariants,
+  layoutExpanded,
   layoutFocused,
   lineThrough,
   movesToEnd,
@@ -73,5 +74,23 @@ describe('datos de una opción plegada', () => {
     expect(variantNames(node(`${BB5} a6 Ba4`))).toEqual(['Variante Cerrada', 'Variante Abierta'])
     expect(countVariants(node(`${BB5} a6`))).toBe(3)
     expect(movesToEnd(node(`${BB5} Bc5`))).toBe(5)
+  })
+})
+
+describe('layoutExpanded', () => {
+  it('muestra todas las posiciones, cada una una sola vez', () => {
+    const cells = layoutExpanded(node(BB5))
+    expect(cells.length).toBe(tree.nodes.size)
+    expect(new Set(cells.map((c) => c.node.id)).size).toBe(tree.nodes.size)
+  })
+  it('el camino elegido va en el tronco', () => {
+    const trunk = layoutExpanded(node(BB5)).filter((c) => c.col === 0)
+    expect(trunk.map((c) => c.node)).toEqual(lineThrough(node(BB5)))
+  })
+  it('nunca hay dos miniaturas en el mismo hueco, elijas lo que elijas', () => {
+    for (const n of tree.nodes.values()) {
+      const slots = layoutExpanded(n).map((c) => `${c.col},${c.row}`)
+      expect(new Set(slots).size).toBe(slots.length)
+    }
   })
 })

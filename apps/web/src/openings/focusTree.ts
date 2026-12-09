@@ -73,3 +73,46 @@ export function layoutFocused(selected: OpeningNode): FocusCell[] {
   })
   return cells
 }
+
+/**
+ * Árbol completo desplegado: el camino elegido va en el tronco (columna 0) y cada una de
+ * las demás líneas ocupa su propia columna a un lado. Así nunca se pisan dos miniaturas:
+ * cada columna es una línea y cada fila una media jugada.
+ *
+ * Para que los conectores no se crucen, las ramas que salen más abajo se colocan más
+ * cerca de su línea, y las que salen más arriba, más hacia fuera.
+ */
+export function layoutExpanded(selected: OpeningNode): FocusCell[] {
+  const cells: FocusCell[] = []
+  // Siguiente columna libre a cada lado (derecha: +1, +2...; izquierda: −1, −2...).
+  const free = { right: 1, left: -1 }
+  const take = (dir: 1 | -1) => {
+    if (dir === 1) return free.right++
+    return free.left--
+  }
+
+  /** Coloca la rama que empieza en `node` (su línea principal y sus sub-ramas) hacia `dir`. */
+  const placeBranch = (node: OpeningNode, dir: 1 | -1) => {
+    const col = take(dir)
+    const line: OpeningNode[] = []
+    for (let n: OpeningNode | undefined = node; n !== undefined; n = n.children[0]) {
+      line.push(n)
+      cells.push({ node: n, col, row: n.ply, folded: false })
+    }
+    // Sub-ramas de abajo arriba, siempre hacia fuera.
+    for (const n of [...line].reverse()) n.children.slice(1).forEach((c) => placeBranch(c, dir))
+  }
+
+  // Tronco: la línea que pasa por la posición elegida.
+  const trunk = lineThrough(selected)
+  for (const n of trunk) cells.push({ node: n, col: 0, row: n.ply, folded: false })
+  // Ramas del tronco de abajo arriba; cada una al lado que tenga menos columnas ocupadas
+  // (a igualdad, a la derecha), para que el árbol quede equilibrado.
+  for (let i = trunk.length - 1; i >= 0; i--) {
+    const next = trunk[i + 1]
+    for (const alt of trunk[i].children.filter((c) => c !== next)) {
+      placeBranch(alt, free.right <= -free.left ? 1 : -1)
+    }
+  }
+  return cells
+}
