@@ -37,11 +37,11 @@ export function PlayPage() {
         </div>
 
         <aside className="detail play-panel">
-          <NavControls store={localGame} />
           <MoveList
             store={localGame}
             emptyText="Empiezan las blancas. Arrastra una pieza o haz clic en ella y luego en su destino."
           />
+          <NavControls store={localGame} />
           <div className="play-actions">
             <button type="button" className="btn" onClick={flip}>
               Girar tablero

@@ -248,18 +248,113 @@
 }
 
 .opening-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+.tree-column {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
-.opening-layout .hint {
+.tree-column .hint {
   margin: 0;
 }
 
-.opening-layout .tree-scroll {
-  height: calc(100svh - 80px);
-  min-height: 460px;
+.tree-column .tree-scroll {
+  height: calc(100svh - 120px);
+  min-height: 420px;
+}
+
+/* Widget del tablero: aparte, a la derecha, y se queda fijo al hacer scroll. */
+.opening-layout .detail {
+  position: sticky;
+  top: 16px;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.opening-layout .detail > .board.mini {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .opening-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .opening-layout .detail {
+    position: static;
+  }
+
+  .tree-column .tree-scroll {
+    height: 65svh;
+  }
+}
+
+/* Alternativas a la jugada elegida, con mini tablero. */
+.siblings {
+  margin-top: 16px;
+}
+
+.siblings-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+}
+
+.siblings-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sibling {
+  display: grid;
+  grid-template-columns: 44px auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 10px 6px 6px;
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  background: var(--bg); /* destaca sobre el panel */
+  border: 1px solid var(--map-line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.sibling:hover,
+.sibling:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.sibling .board.mini {
+  grid-row: span 2;
+  width: 44px;
+  border-radius: 5px;
+}
+
+.sibling .board.mini .coord {
+  display: none;
+}
+
+.sibling-move {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.sibling-name {
+  font-size: 13px;
 }
 
 /* Controles del reproductor: iconos grandes y centrados en el panel. */
@@ -303,6 +398,75 @@
   text-align: center;
 }
 
+/* Jugadas del camino, pulsables (como migas de pan). */
+.detail .moves {
+  line-height: 1.9;
+}
+
+.move-number {
+  margin-right: 2px;
+  opacity: 0.6;
+}
+
+.move-link {
+  padding: 1px 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.move-link:hover,
+.move-link:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.move-link.current {
+  color: #fff;
+  background: var(--accent);
+}
+
+.move-link.ahead {
+  opacity: 0.4;
+}
+
+/* Botones ◀ ▶ siempre visibles bajo el detalle (algo menores que los del reproductor). */
+.nav-controls {
+  margin: 16px 0 12px;
+}
+
+.controls.nav-controls .btn {
+  width: 48px;
+  height: 48px;
+  font-size: 24px;
+  border-radius: 12px;
+}
+
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  border-color: var(--map-line);
+  transform: none;
+}
+
+/* Teclas en el texto de ayuda. */
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  line-height: 1.5;
+  text-align: center;
+  border: 1px solid var(--map-line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg);
+}
+
 /* --- Menú: secciones «Jugar» y «Aperturas» --- */
 .menu-section {
   display: flex;
@@ -335,6 +499,7 @@
 
 .play-panel {
   flex-direction: column;
+  align-items: stretch; /* .detail usa flex-start: aquí todo ocupa el ancho del panel */
   gap: 16px;
   width: 300px;
   flex-shrink: 0;
@@ -548,10 +713,28 @@
   color: #dc2626;
 }
 
-.vs-title {
+.opponent {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.opponent-image {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.opponent-name {
   margin: 0;
+  font-size: 18px;
   font-weight: 700;
   color: var(--text-h);
+}
+
+.opponent-meta {
+  margin: 2px 0 0;
+  font-size: 14px;
 }
 
 .engine-note {

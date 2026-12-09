@@ -61,7 +61,7 @@ type EngineState =
   | { status: 'ready'; client: StockfishClient }
   | { status: 'error'; message: string }
 
-type Setup = { human: Color; elo: number | null; label: string }
+type Setup = { human: Color; elo: number | null; label: string; image: string }
 
 export function StockfishPage() {
   const engine = useEngine()
@@ -103,7 +103,7 @@ export function StockfishPage() {
           stockfish.js
         </a>
         ), con licencia{' '}
-        <a href="/stockfish/Copying.txt" target="_blank" rel="noreferrer">
+        <a href={`${import.meta.env.BASE_URL}stockfish/Copying.txt`} target="_blank" rel="noreferrer">
           GPL v3
         </a>
         . Se ejecuta en tu dispositivo.
@@ -169,7 +169,7 @@ function SetupPanel({ engine, onStart }: { engine: EngineState; onStart: (s: Set
   function start() {
     const human: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side
     const level = LEVELS[levelIndex]!
-    onStart({ human, elo: level.elo, label: level.label })
+    onStart({ human, elo: level.elo, label: level.label, image: level.image })
   }
 
   const sides: { value: SideChoice; label: string }[] = [
@@ -319,22 +319,30 @@ function VsGame({
       </div>
 
       <aside className="detail play-panel">
-        <p className="vs-title">
-          Tú ({setup.human === 'w' ? 'blancas' : 'negras'}) contra Stockfish · {setup.label}
-        </p>
+        {/* El rival: la miniatura y el Elo del nivel elegido. */}
+        <div className="opponent">
+          <img className="opponent-image" src={setup.image} alt="" />
+          <div>
+            <p className="opponent-name">Stockfish · {setup.label}</p>
+            <p className="opponent-meta">
+              {setup.elo === null ? 'Sin límite' : `${setup.elo} Elo`} · juegas con{' '}
+              {setup.human === 'w' ? 'blancas' : 'negras'}
+            </p>
+          </div>
+        </div>
         <p
           className={`engine-note${engineError || engine.status === 'error' ? ' error' : ''}`}
           role="status"
         >
           {note ?? '\u00a0'}
         </p>
-        <NavControls store={vsGame} />
         <MoveList
           store={vsGame}
           emptyText={
             setup.human === 'w' ? 'Te toca: empiezas tú.' : 'Stockfish juega con blancas y empieza.'
           }
         />
+        <NavControls store={vsGame} />
         <div className="play-actions">
           <button type="button" className="btn" onClick={flip}>
             Girar tablero

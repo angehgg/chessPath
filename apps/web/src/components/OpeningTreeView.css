@@ -57,7 +57,7 @@
   position: absolute;
   padding: 0;
   border: none;
-  border-radius: 14px;
+  border-radius: 10px;
   background: none;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
@@ -68,7 +68,7 @@
 
 .tree-node .board.thumb {
   width: 100%;
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: none;
 }
 
@@ -97,7 +97,7 @@
 .tree-node.selected {
   z-index: 1;
   box-shadow:
-    0 0 0 5px var(--accent),
+    0 0 0 4px var(--accent),
     0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
@@ -132,15 +132,15 @@
 /* Etiqueta de la jugada, en la esquina de la miniatura. */
 .move-badge {
   position: absolute;
-  top: -9px;
+  top: -8px;
   left: -6px;
   z-index: 1;
-  padding: 1px 7px;
+  padding: 0 6px;
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 18px;
   pointer-events: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -167,20 +167,20 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   pointer-events: none;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .tree-name .line-name {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-h);
 }
 
 .tree-name .pos-name {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--accent);
 }
 
@@ -221,100 +221,4 @@
 .folded-info .branch-list {
   font-size: 12px;
   opacity: 0.75;
-}
-
-/* --- Posición elegida: tablero ampliado e información a su derecha --- */
-.tree-node.big {
-  cursor: default;
-  z-index: 2;
-}
-
-.tree-node.big:hover {
-  transform: none;
-}
-
-.tree-node.big .move-badge {
-  top: -12px;
-  left: -8px;
-  font-size: 15px;
-  line-height: 24px;
-  padding: 1px 10px;
-  background: var(--accent);
-  color: #fff;
-}
-
-.tree-detail {
-  position: absolute;
-  cursor: auto;
-  min-height: 280px;
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: var(--bg);
-  border: 1px solid var(--map-line);
-  box-shadow: var(--shadow);
-}
-
-.tree-detail h2 {
-  margin: 0;
-  color: var(--text-h);
-}
-
-.siblings {
-  margin-top: 16px;
-}
-
-.siblings-title {
-  margin: 0 0 8px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.75;
-}
-
-.siblings-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sibling {
-  display: grid;
-  grid-template-columns: 44px auto;
-  grid-template-rows: auto auto;
-  column-gap: 8px;
-  align-items: center;
-  padding: 6px 10px 6px 6px;
-  font: inherit;
-  text-align: left;
-  color: var(--text-h);
-  background: var(--panel);
-  border: 1px solid var(--map-line);
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.sibling:hover,
-.sibling:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.sibling .board.mini {
-  grid-row: span 2;
-  width: 44px;
-  border-radius: 5px;
-}
-
-.sibling .board.mini .coord {
-  display: none;
-}
-
-.sibling-move {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.sibling-name {
-  font-size: 13px;
 }
