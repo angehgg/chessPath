@@ -24,8 +24,8 @@ export type EngineProfile = {
 
 /** Ruta del Worker de cada build (los copia scripts/copy-stockfish.mjs a public/). */
 export const BUILD_URL: Record<Build, string> = {
-  lite: '/stockfish/stockfish-19-lite.js',
-  'lite-single': '/stockfish/stockfish-19-lite-single.js',
+  lite: `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite.js`,
+  'lite-single': `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`,
 }
 
 export function detectCapabilities(): Capabilities {

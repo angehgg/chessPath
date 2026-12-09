@@ -10,6 +10,22 @@ import { useSyncExternalStore } from 'react'
 
 const NAVIGATE_EVENT = 'chesspath:navigate'
 
+// Prefijo donde está publicada la app: '/' en local, '/chessPath/' en GitHub Pages.
+// Lo pone Vite a partir de la opción `base` (ver vite.config.ts).
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
+
+/** Convierte una ruta interna ('/jugar') en la URL real ('/chessPath/jugar'). */
+export function withBase(path: string): string {
+  return BASE + path
+}
+
+/** Quita el prefijo a la URL real para obtener la ruta interna. */
+function currentPath(): string {
+  const path = window.location.pathname
+  const inner = path.startsWith(BASE) ? path.slice(BASE.length) : path
+  return inner === '' ? '/' : inner
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('popstate', onChange)
   window.addEventListener(NAVIGATE_EVENT, onChange)
@@ -21,12 +37,12 @@ function subscribe(onChange: () => void): () => void {
 
 /** La ruta actual, p. ej. '/aperturas/espanola'. El componente se repinta cuando cambia. */
 export function usePath(): string {
-  return useSyncExternalStore(subscribe, () => window.location.pathname)
+  return useSyncExternalStore(subscribe, currentPath)
 }
 
 export function navigate(to: string): void {
-  if (to === window.location.pathname) return
-  window.history.pushState(null, '', to)
+  if (to === currentPath()) return
+  window.history.pushState(null, '', withBase(to))
   window.dispatchEvent(new Event(NAVIGATE_EVENT))
   window.scrollTo(0, 0)
 }

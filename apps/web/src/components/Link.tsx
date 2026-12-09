@@ -1,7 +1,7 @@
 // Enlace interno: un <a> normal (se puede abrir en otra pestaña) que navega sin recargar.
 
 import type { MouseEvent, ReactNode } from 'react'
-import { navigate } from '../router'
+import { navigate, withBase } from '../router'
 
 type LinkProps = { to: string; className?: string; children: ReactNode }
 
@@ -13,7 +13,7 @@ export function Link({ to, className, children }: LinkProps) {
     navigate(to)
   }
   return (
-    <a href={to} className={className} onClick={handleClick}>
+    <a href={withBase(to)} className={className} onClick={handleClick}>
       {children}
     </a>
   )

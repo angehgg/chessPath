@@ -13,6 +13,9 @@ const isolationHeaders = {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Ruta donde se publica la app. En GitHub Pages es '/chessPath/' (lo pasa el workflow
+  // de .github/workflows/deploy.yml con la variable BASE_PATH); en local, '/'.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [react()],
   server: { headers: isolationHeaders },
   preview: { headers: isolationHeaders },
