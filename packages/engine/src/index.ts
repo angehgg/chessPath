@@ -29,6 +29,7 @@ export {
   PIECE_VALUES,
 } from './material'
 export { castleSideOf, PROMOTION_TYPES } from './movegen'
+export { type ParsedLine, parsePgn, pgnToSanList } from './pgn'
 export { perft } from './perft'
 export { emptyPosition, findKing, initialPosition, opponent, pieceAt } from './position'
 export { FreeRules, getRules, type Ruleset, type RulesetId, StandardRules } from './rules'
@@ -43,3 +44,12 @@ export {
   squareName,
 } from './square'
 export { gameStatus } from './status'
+export {
+  compareKeys,
+  enPassantHashFile,
+  hashPosition,
+  keyToHex,
+  sameKey,
+  updateHash,
+  type ZobristKey,
+} from './zobrist'
