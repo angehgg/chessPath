@@ -1,9 +1,9 @@
-// Menú principal: jugar (en local o contra Stockfish) o aprender aperturas (una tarjeta por apertura).
+// Menú principal: jugar (en local o contra Stockfish) o aprender (aperturas con blancas o
+// defensas con negras; cada entrada lleva a su lista).
 
 import { initialPosition } from '@chesspath/engine'
 import { Board } from '../components/Board'
-import { OPENINGS } from '../openings'
-import { pathText } from '../openings/tree'
+import { CATEGORIES, openingsOf, signatureNode } from '../openings'
 import { Link } from '../components/Link'
 import './pages.css'
 
@@ -46,30 +46,26 @@ export function MenuPage() {
       </section>
 
       <section className="menu-section">
-        <h2 className="menu-section-title">Aperturas</h2>
+        <h2 className="menu-section-title">Aprender</h2>
         <ul className="opening-list">
-          {OPENINGS.map(({ data, nodes }) => {
-            // La posición característica: el nodo que lleva el nombre de la apertura.
-            const signature = [...nodes.values()].find((n) => n.name === data.name)
-            const variants = data.lines.length
+          {CATEGORIES.map((category) => {
+            const openings = openingsOf(category)
+            // Miniatura: la posición característica de la primera apertura de la lista.
+            const first = openings[0]
+            const signature = first && signatureNode(first)
             return (
-              <li key={data.id}>
-                <Link to={`/aperturas/${data.id}`} className="opening-card">
-                  {signature && (
-                    <Board
-                      position={signature.position}
-                      flipped={data.side === 'b'}
-                      lastMove={signature.move}
-                      className="mini"
-                    />
-                  )}
+              <li key={category.path}>
+                <Link to={category.path} className="opening-card">
+                  <Board
+                    position={signature?.position ?? START}
+                    flipped={category.side === 'b'}
+                    lastMove={signature?.move}
+                    className="mini"
+                  />
                   <div className="opening-card-text">
-                    <h2>{data.name}</h2>
-                    {data.alias && <p className="alias">{data.alias}</p>}
-                    {signature && <p className="moves">{pathText(signature)}</p>}
-                    <p className="meta">
-                      {variants} variantes · juegas con {data.side === 'w' ? 'blancas' : 'negras'}
-                    </p>
+                    <h2>{category.title}</h2>
+                    <p className="meta">{category.description}</p>
+                    <p className="moves">{openings.map((o) => o.data.name).join(' · ')}</p>
                   </div>
                 </Link>
               </li>

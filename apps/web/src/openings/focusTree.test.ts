@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { espanola } from './espanola'
+import { espanola } from './aperturas/espanola'
 import {
   countVariants,
   layoutExpanded,

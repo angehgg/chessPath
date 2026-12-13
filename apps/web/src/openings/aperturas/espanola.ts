@@ -1,6 +1,6 @@
 // Apertura Española (Ruy López): 1.e4 e5 2.Nf3 Nc6 3.Bb5
 
-import type { OpeningData } from './tree'
+import type { OpeningData } from '../tree'
 
 const TRUNK = 'e4 e5 Nf3 Nc6 Bb5'
 const MORPHY = `${TRUNK} a6 Ba4 Nf6 O-O`
@@ -12,16 +12,38 @@ export const espanola: OpeningData = {
   side: 'w',
   summary:
     'Una de las aperturas más antiguas y respetadas. Las blancas atacan al caballo que defiende el peón de e5 y buscan una presión lenta pero duradera.',
+  // `plan`: qué hacer cuando se acaba la teoría (se muestra al final de cada variante).
   lines: [
-    { name: 'Variante Cerrada', moves: `${MORPHY} Be7 Re1 b5 Bb3 d6 c3 O-O h3` },
-    { name: 'Variante Abierta', moves: `${MORPHY} Nxe4 d4 b5 Bb3 d5 dxe5 Be6` },
-    { name: 'Variante del Cambio', moves: `${TRUNK} a6 Bxc6 dxc6 O-O f6` },
+    {
+      name: 'Variante Cerrada',
+      moves: `${MORPHY} Be7 Re1 b5 Bb3 d6 c3 O-O h3`,
+      plan: 'Juega d4 para ganar el centro. Después lleva el caballo de b1 por d2 y f1 hasta g3, donde ayuda a atacar en el flanco de rey. Cuida el alfil de b3: las negras suelen jugar …Na5 para cambiarlo.',
+    },
+    {
+      name: 'Variante Abierta',
+      moves: `${MORPHY} Nxe4 d4 b5 Bb3 d5 dxe5 Be6`,
+      plan: 'Desaloja al caballo de e4: c3 y Nbd2 lo atacan. Luego presiona el peón de d5 con piezas (Qe2, Rd1). Tu peón de e5 te da espacio para atacar en el flanco de rey.',
+    },
+    {
+      name: 'Variante del Cambio',
+      moves: `${TRUNK} a6 Bxc6 dxc6 O-O f6`,
+      plan: 'Abre el centro con d4 y cambia piezas sin miedo. En el final tienes ventaja: cuatro peones contra tres en el flanco de rey pueden crear un peón pasado, y los peones doblados negros de c no pueden hacerlo.',
+    },
     {
       name: 'Defensa Berlinesa',
       moves: `${TRUNK} Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8`,
+      plan: 'Es casi un final, así que desarrolla deprisa: Nc3, h3 y Rd1 con jaque. Usa el peón de e5 y tu mayoría de peones del flanco de rey para ganar espacio. Las negras tienen los dos alfiles y llevarán el rey a c8: no les dejes abrir el juego.',
     },
-    { name: 'Defensa Clásica', moves: `${TRUNK} Bc5 c3 Nf6 d4 Bb6` },
-    { name: 'Gambito Schliemann', moves: `${TRUNK} f5 Nc3 fxe4 Nxe4 d5` },
+    {
+      name: 'Defensa Clásica',
+      moves: `${TRUNK} Bc5 c3 Nf6 d4 Bb6`,
+      plan: 'Tienes el centro ideal con c3 y d4. Si las negras no aguantan e5, ganarás espacio con d5 o echarás al caballo de f6 con dxe5. Enroca pronto y vigila el alfil de b6: apunta a tu punto débil, f2.',
+    },
+    {
+      name: 'Gambito Schliemann',
+      moves: `${TRUNK} f5 Nc3 fxe4 Nxe4 d5`,
+      plan: 'Contraataca en el centro (Nxe5 es lo más fuerte) en lugar de retirarte. El rey negro tiene la diagonal e8–h5 debilitada: enroca rápido, abre líneas y no te dejes asustar por el ataque negro por la columna f.',
+    },
   ],
   notes: {
     e4: { comment: 'Ocupa el centro y abre camino a la dama y al alfil de f1.' },

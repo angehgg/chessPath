@@ -21,6 +21,11 @@ export type OpeningLine = {
   name: string
   /** Jugadas en SAN separadas por espacios: 'e4 e5 Nf3 ...' */
   moves: string
+  /**
+   * Qué hacer cuando se acaba la teoría: el plan típico para tu bando, en pocas
+   * frases. Se muestra al llegar al final de la variante, antes de jugar desde ahí.
+   */
+  plan?: string
 }
 
 export type OpeningNote = {
@@ -56,6 +61,8 @@ export type OpeningNode = {
   comment?: string
   /** Nombre de la variante que empieza aquí (si en este punto se separa una línea). */
   lineName?: string
+  /** Si aquí termina una variante: cuál y su plan. */
+  endOfLine?: { name: string; plan?: string }
   parent: OpeningNode | null
   children: OpeningNode[]
 }
@@ -109,6 +116,10 @@ export function buildOpeningTree(data: OpeningData): OpeningTree {
       node = child
       linesThrough.set(id, (linesThrough.get(id) ?? 0) + 1)
     }
+    if (node.endOfLine !== undefined) {
+      throw new Error(`${data.name}: '${line.name}' acaba igual que '${node.endOfLine.name}'`)
+    }
+    node.endOfLine = { name: line.name, plan: line.plan }
   }
 
   // El nombre de cada línea va en su primera jugada por la que no pasa ninguna otra línea.
