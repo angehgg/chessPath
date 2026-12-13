@@ -1,26 +1,56 @@
-// Pantalla de una apertura: el esquema ramificado y el detalle del punto elegido.
+// Pantalla de una apertura: un tablero para practicarla jugada a jugada.
+//
+// - Tú mueves tu bando (`data.side`). El rival juega jugadas de la teoría: al azar,
+//   o la mueves tú en el tablero («Rival: lo elijo yo»).
+// - Leyenda de variantes: cada una tiene un color y se puede activar o desactivar.
+//   Las que ya no se pueden alcanzar desde la posición actual se apagan.
+// - «Pistas» dibuja flechas con las jugadas de la apertura desde la posición actual,
+//   del color de cada variante activa que sigue viva.
+// - Si juegas algo que no es de la apertura (o de la variante elegida), la casilla de
+//   destino se pone en rojo, el panel lo explica y el tablero se bloquea hasta que
+//   retrocedas.
+// - Al acabar una variante se abre la ventana con el plan y la opción de seguir
+//   contra Stockfish.
+//
+// (El esquema ramificado —OpeningTreeView— queda aparcado de momento.)
 
-import { useEffect, useMemo, useReducer, useState } from 'react'
-import { Board } from '../components/Board'
-import { Icon } from '../components/Icon'
+import { currentPosition, findKing, getRules, lastEntry, type Square } from '@chesspath/engine'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { type Arrow, Board } from '../components/Board'
+import { EndOfLineDialog } from '../components/EndOfLineDialog'
+import { MoveList, NavControls } from '../components/GamePanel'
 import { Link } from '../components/Link'
-import { OpeningTreeView } from '../components/OpeningTreeView'
-import { findOpening } from '../openings'
-import { playbackReducer } from '../openings/playback'
-import { layoutExpanded, variantNames } from '../openings/focusTree'
-import { lineEnd, neighborAlternative, nextMove, nextTrail } from '../openings/navigation'
+import { useKeyboardNavigation } from '../components/useKeyboardNavigation'
+import { VsGame } from '../components/VsStockfish'
+import { Truncate } from '../components/Truncate'
+import { categoryOf, findOpening } from '../openings'
 import {
-  moveLabel,
-  nearestName,
-  type OpeningNode,
-  type OpeningTree,
-  pathTo,
-} from '../openings/tree'
+  bookMoves,
+  followBook,
+  lineIds,
+  passesThrough,
+  pickReply,
+  unionIds,
+  variantColor,
+} from '../openings/practice'
+import { gameFromNode } from '../openings/toGame'
+import { nearestName, type OpeningNode, type OpeningTree, pathText } from '../openings/tree'
+import { createGameStore, type GameStore, useGame } from '../store/gameStore'
+import { gameInProgress, LEVELS, type Setup, useEngine } from '../stockfish/session'
 import './pages.css'
 
-/** Milisegundos entre jugadas al reproducir (la primera espera menos). */
-const STEP_MS = 1400
-const FIRST_STEP_MS = 700
+/** Milisegundos que tarda el rival en responder (para que se vea la jugada). */
+const REPLY_MS = 600
+
+/** Cómo responde el rival: al azar o eligiendo tú la jugada. */
+type RivalMode = 'random' | 'choose'
+
+/** Ajustes de la práctica (viven en la página: se conservan al jugar contra Stockfish). */
+type PracticeSettings = {
+  /** Variantes desactivadas en la leyenda (por nombre). Vacío = todas activas. */
+  disabled: readonly string[]
+  rival: RivalMode
+}
 
 export function OpeningPage({ id }: { id: string }) {
   const tree = findOpening(id)
@@ -32,334 +62,523 @@ export function OpeningPage({ id }: { id: string }) {
       </main>
     )
   }
-  // `key`: al cambiar de apertura se empieza de cero (selección, rastro, reproducción).
+  // `key`: al cambiar de apertura se empieza de cero.
   return <OpeningView key={id} tree={tree} />
 }
 
 function OpeningView({ tree }: { tree: OpeningTree }) {
-  // Al entrar se selecciona la posición que da nombre a la apertura.
-  const initialId = [...tree.nodes.values()].find((n) => n.name === tree.data.name)?.id ?? ''
-  const [selectedId, setSelectedId] = useState(initialId)
-  // Rastro: la posición más profunda del camino que llevas (ver openings/navigation.ts).
-  const [trailId, setTrailId] = useState(initialId)
-  // `useReducer` es como `useState`, pero los cambios pasan por `playbackReducer`.
-  const [playback, dispatch] = useReducer(playbackReducer, null)
-
-  // Temporizador de la reproducción: cada vez que cambia `playback`, si está en marcha,
-  // programa el siguiente paso. La función que devuelve el efecto cancela el anterior.
-  useEffect(() => {
-    if (!playback?.playing) return
-    const timer = setTimeout(
-      () => dispatch({ type: 'tick' }),
-      playback.step === 0 ? FIRST_STEP_MS : STEP_MS,
-    )
-    return () => clearTimeout(timer)
-  }, [playback])
-
-  // Columna en la que se dibuja cada posición (para ← → entre alternativas).
-  const columns = useMemo(
-    () => new Map(layoutExpanded(tree.root).map((c) => [c.node.id, c.col])),
-    [tree],
-  )
-
   const { data } = tree
-  const target = tree.nodes.get(selectedId) ?? tree.root
-  const path = pathTo(target)
-
-  // Lo que se ve en el detalle: la posición elegida, o la de la reproducción en curso.
-  let shown: OpeningNode = target
-  if (playback !== null) {
-    shown = playback.step === 0 ? tree.root : (path[playback.step - 1] ?? target)
-  }
-  const title = shown.parent === null ? 'Posición inicial' : (nearestName(shown) ?? data.name)
-
-  // Jugadas alternativas a la elegida (desde la misma posición anterior).
-  const siblings = target.parent ? target.parent.children.filter((c) => c !== target) : []
-  const optionName = (n: OpeningNode) =>
-    n.name ?? n.lineName ?? `${variantNames(n).length} variantes`
-
-  const trail = tree.nodes.get(trailId) ?? target
-
-  function select(node: OpeningNode) {
-    setSelectedId(node.id)
-    setTrailId(nextTrail(trail, node).id)
-    dispatch({ type: 'stop' })
-  }
-
-  // Navegación paso a paso (teclado y botones ◀ ▶ del panel).
-  const columnOf = (n: OpeningNode) => columns.get(n.id) ?? 0
-  const nav = {
-    prev: target.parent,
-    next: nextMove(target, trail),
-    first: target.parent === null ? null : tree.root,
-    last: nextMove(target, trail) === null ? null : lineEnd(target, trail),
-    left: neighborAlternative(target, -1, columnOf),
-    right: neighborAlternative(target, 1, columnOf),
-  }
-  const go = (n: OpeningNode | null) => n !== null && select(n)
-
-  // Teclado, siempre activo: con la reproducción en marcha controla el reproductor; si no,
-  // mueve la posición elegida por el árbol.
-  function onKey(e: KeyboardEvent) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return
-    if ((e.target as Element).closest('input, textarea, select')) return
-    const playing: Record<string, () => void> = {
-      ArrowDown: () => dispatch({ type: 'next' }),
-      ArrowRight: () => dispatch({ type: 'next' }),
-      ArrowUp: () => dispatch({ type: 'prev' }),
-      ArrowLeft: () => dispatch({ type: 'prev' }),
-      Home: () => dispatch({ type: 'first' }),
-      End: () => dispatch({ type: 'last' }),
-      ' ': () => dispatch({ type: 'toggle' }),
-      Escape: () => dispatch({ type: 'stop' }),
-    }
-    const browsing: Record<string, () => void> = {
-      ArrowDown: () => go(nav.next),
-      ArrowUp: () => go(nav.prev),
-      ArrowLeft: () => go(nav.left),
-      ArrowRight: () => go(nav.right),
-      Home: () => go(nav.first),
-      End: () => go(nav.last),
-      ' ': () => path.length > 0 && dispatch({ type: 'start', total: path.length }),
-    }
-    const action = (playback === null ? browsing : playing)[e.key]
-    if (action) {
-      e.preventDefault() // que las flechas o el espacio no hagan scroll
-      action()
-    }
-  }
-  // Sin lista de dependencias: se vuelve a registrar tras cada render, así `onKey`
-  // siempre lee el estado actual (es barato: solo quita y pone un listener).
-  useEffect(() => {
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+  const category = categoryOf(data)
+  // Partida de práctica (se crea una vez; sobrevive a la partida contra Stockfish).
+  const [store] = useState(() => {
+    const s = createGameStore()
+    s.setState({ flipped: data.side === 'b' })
+    return s
   })
+  const [settings, setSettings] = useState<PracticeSettings>({ disabled: [], rival: 'random' })
+  // Partida contra Stockfish desde una posición de la apertura (`null` = practicando).
+  const [vs, setVs] = useState<VsSession | null>(null)
+  const [vsStore] = useState(createGameStore)
+
+  /** Empieza la partida contra Stockfish desde `node`. */
+  function startVs(node: OpeningNode, levelIndex: number) {
+    const level = LEVELS[levelIndex] ?? LEVELS[0]!
+    const game = gameFromNode(node)
+    vsStore.setState({ game, selected: null, flipped: data.side === 'b' })
+    setVs({ setup: { ...level, human: data.side }, node, bookPlies: game.history.length })
+    window.scrollTo(0, 0)
+  }
 
   return (
     <main className="page opening-page">
       <nav>
-        <Link to="/" className="back-link">
-          ← Aperturas
+        <Link to={category.path} className="back-link">
+          ← {category.title}
         </Link>
       </nav>
       <header className="page-header">
         <h1>{data.name}</h1>
-        {data.alias && <p className="alias">{data.alias}</p>}
-        <p className="summary">{data.summary}</p>
+        {vs === null ? (
+          <>
+            {data.alias && <p className="alias">{data.alias}</p>}
+            <p className="summary">{data.summary}</p>
+          </>
+        ) : (
+          <p className="summary">
+            Partida contra Stockfish desde <strong>{startLabel(vs.node)}</strong>.
+          </p>
+        )}
       </header>
 
-      <div className="opening-layout">
-        <div className="tree-column">
-          <p className="hint">
-            Pulsa una posición o usa el teclado: <kbd>↑</kbd> <kbd>↓</kbd> jugada anterior y
-            siguiente, <kbd>←</kbd> <kbd>→</kbd> otras jugadas posibles, <kbd>espacio</kbd> ver cómo
-            se llega.
-          </p>
-          <OpeningTreeView
-            tree={tree}
-            selectedId={target.id}
-            shownId={shown.id}
-            playheadId={playback ? shown.id : null}
-            onSelect={select}
-          />
+      {/* Solo uno de los dos está montado: así cada uno tiene su teclado (← →). */}
+      {vs === null ? (
+        <Practice
+          tree={tree}
+          store={store}
+          settings={settings}
+          onSettings={setSettings}
+          onPlayVs={startVs}
+        />
+      ) : (
+        <OpeningVsGame session={vs} store={vsStore} onExit={() => setVs(null)} />
+      )}
+    </main>
+  )
+}
+
+/** El tablero de práctica y su panel. */
+function Practice({
+  tree,
+  store,
+  settings,
+  onSettings,
+  onPlayVs,
+}: {
+  tree: OpeningTree
+  store: GameStore
+  settings: PracticeSettings
+  onSettings: (s: PracticeSettings) => void
+  onPlayVs: (node: OpeningNode, levelIndex: number) => void
+}) {
+  const { data } = tree
+  const game = useGame(store, (s) => s.game)
+  const flipped = useGame(store, (s) => s.flipped)
+  const selected = useGame(store, (s) => s.selected)
+  const pressSquare = useGame(store, (s) => s.pressSquare)
+  const releaseSquare = useGame(store, (s) => s.releaseSquare)
+  const goBack = useGame(store, (s) => s.goBack)
+  useKeyboardNavigation(store)
+
+  // Ventanita de ajustes (variantes y rival): su id y dónde se coloca.
+  const optionsId = useId()
+  const [optionsPos, setOptionsPos] = useState<{ top: number; left: number; minWidth: number }>()
+  // Pistas visibles en esta posición (id del nodo). Al mover, desaparecen.
+  const [hintsFor, setHintsFor] = useState<string | null>(null)
+  // Final de variante cuya ventana ya se cerró (para no volver a abrirla sola).
+  const [closedEndId, setClosedEndId] = useState<string | null>(null)
+  // Ventana «Jugar contra la máquina desde aquí» (desde cualquier posición).
+  const [vsPickerOpen, setVsPickerOpen] = useState(false)
+  // Paso con el que se abre la ventana del final (el panel puede abrirla en «dificultad»).
+  const [dialogStep, setDialogStep] = useState<'done' | 'level'>('done')
+
+  // Cada variante con su color y sus posiciones (se calcula una vez por apertura).
+  const variants = useMemo(
+    () =>
+      data.lines.map((line, i) => ({
+        name: line.name,
+        color: variantColor(i),
+        ids: lineIds(line),
+      })),
+    [data],
+  )
+  /** Posiciones permitidas si se desactivan las variantes `disabled`. */
+  const allowedFor = (disabled: readonly string[]) =>
+    unionIds(variants.filter((v) => !disabled.includes(v.name)).map((v) => v.ids))
+  // Posiciones que entran en la práctica: las de las variantes activas.
+  // (Memorizado: si cambiara en cada render, el temporizador del rival se reiniciaría.)
+  const allowed = useMemo(
+    () => unionIds(variants.filter((v) => !settings.disabled.includes(v.name)).map((v) => v.ids)),
+    [variants, settings.disabled],
+  )
+
+  // ¿Dónde estamos en la apertura? Solo cuentan las jugadas hasta la posición vista.
+  const sans = game.history.slice(0, game.cursor).map((e) => e.san)
+  const { node, offBookAt } = followBook(tree, sans, allowed)
+  const wrongEntry = offBookAt === null ? null : game.history[offBookAt]
+  const wrong = wrongEntry !== undefined && wrongEntry !== null
+  // La jugada incorrecta, ¿es de una variante desactivada?
+  const otherVariant = wrong && node.children.some((c) => c.san === wrongEntry.san)
+
+  // Jugadas de teoría desde aquí (de la variante elegida, si hay una).
+  const choices = bookMoves(node, allowed)
+
+  const position = currentPosition(game)
+  const rules = getRules('standard')
+  const status = rules.status(position)
+  const atTip = game.cursor === game.history.length
+  const myTurn = position.turn === data.side
+  const hasTheory = choices.length > 0
+  // Solo se mueve en tu turno, sin error pendiente y mientras quede teoría.
+  const canMove = !wrong && myTurn && hasTheory
+  // Le toca al rival y aún no ha jugado (el rival «al azar» responde solo).
+  const rivalTurn = !wrong && !myTurn && hasTheory && atTip
+  // Modo «lo elijo yo»: en el turno del rival, mueves tú su pieza en el tablero.
+  // No hace falta estar al final de la partida: si has retrocedido, se puede elegir otra.
+  const choosing = !wrong && !myTurn && hasTheory && settings.rival === 'choose'
+  // El tablero responde en tu turno y, si eliges tú, también en el del rival.
+  // Una jugada del rival que no sea de las variantes activas cuenta como error igual.
+  const boardActive = canMove || choosing
+
+  // Variantes que siguen vivas: activas y que pasan por la posición actual.
+  const alive = variants.filter(
+    (v) => !settings.disabled.includes(v.name) && passesThrough(v.ids, node.id),
+  )
+  /** Variantes vivas que continúan por la jugada `n`. */
+  const aliveThrough = (n: OpeningNode) => alive.filter((v) => v.ids.has(n.id))
+
+  // En modo «al azar» el rival responde solo, tras una pausa. Si algo cambia antes
+  // (p. ej. retrocedes), la función de limpieza cancela el temporizador.
+  // (`choices` cambia en cada render, así que dependemos de `node` y `allowed`.)
+  useEffect(() => {
+    if (!rivalTurn || settings.rival !== 'random') return
+    const reply = pickReply(bookMoves(node, allowed))
+    if (reply?.move == null) return
+    const move = reply.move
+    const timer = setTimeout(() => store.getState().playMove(move), REPLY_MS)
+    return () => clearTimeout(timer)
+  }, [rivalTurn, settings.rival, node, allowed, store])
+
+  const targets = useMemo(() => {
+    if (!boardActive || selected === null) return new Set<Square>()
+    return new Set(rules.movesFrom(position, selected).map((m) => m.to))
+  }, [boardActive, rules, position, selected])
+
+  const showHints = canMove && hintsFor === node.id
+  // Flechas: tus jugadas si pides pistas, o las opciones del rival si las eliges tú.
+  // Una flecha por cada variante viva que sigue por esa jugada, de su color.
+  const arrows: Arrow[] =
+    showHints || choosing
+      ? choices.flatMap((c) =>
+          c.move === null
+            ? []
+            : aliveThrough(c).map((v) => ({ from: c.move!.from, to: c.move!.to, color: v.color })),
+        )
+      : []
+
+  const end = !wrong && atTip ? node.endOfLine : undefined
+  const endDialogOpen = end !== undefined && closedEndId !== node.id
+
+  /** Vuelve a la posición inicial para repetir la apertura. */
+  function restart() {
+    store.getState().newGame()
+    setHintsFor(null)
+    setClosedEndId(null)
+  }
+
+  /**
+   * Cambia qué variantes están desactivadas. Si lo jugado hasta ahora ya no entra en
+   * ninguna activa, se empieza de nuevo.
+   */
+  function setDisabled(disabled: readonly string[]) {
+    // Solo comprobamos las jugadas correctas (hasta el error, si lo hay).
+    const played = sans.slice(0, offBookAt ?? sans.length)
+    if (followBook(tree, played, allowedFor(disabled)).offBookAt !== null) restart()
+    onSettings({ ...settings, disabled })
+  }
+
+  function toggleVariant(name: string) {
+    const { disabled } = settings
+    setDisabled(disabled.includes(name) ? disabled.filter((n) => n !== name) : [...disabled, name])
+  }
+
+  // Mensaje principal del panel.
+  const rivalColor = data.side === 'w' ? 'negras' : 'blancas'
+  let message: string
+  if (wrong) message = ''
+  else if (alive.length === 0) message = 'Activa al menos una variante en la leyenda.'
+  else if (end) message = `¡Has completado la ${end.name}!`
+  else if (choosing)
+    message = `Juega tú por las ${rivalColor}: las flechas muestran sus jugadas posibles.`
+  else if (rivalTurn) message = 'El rival está pensando…'
+  else if (canMove)
+    message =
+      game.cursor === 0 ? 'Empiezas tú: haz la primera jugada.' : 'Te toca: ¿qué jugada sigue?'
+  else message = 'Usa ▶ para avanzar por la partida.'
+
+  return (
+    <div className="play-layout">
+      {end && endDialogOpen && (
+        <EndOfLineDialog
+          lineName={end.name}
+          plan={end.plan}
+          side={data.side}
+          onPlay={(level) => onPlayVs(node, level)}
+          onRestart={restart}
+          onClose={() => {
+            setClosedEndId(node.id)
+            setDialogStep('done')
+          }}
+          initialStep={dialogStep}
+        />
+      )}
+
+      {vsPickerOpen && (
+        <EndOfLineDialog
+          lineName={nearestName(node) ?? data.name}
+          side={data.side}
+          levelOnly
+          levelHint={`Desde ${startLabel(node)}, con ${data.side === 'w' ? 'blancas' : 'negras'}.`}
+          onPlay={(level) => onPlayVs(node, level)}
+          onRestart={restart}
+          onClose={() => setVsPickerOpen(false)}
+        />
+      )}
+
+      <div className="play-board">
+        <Board
+          position={position}
+          flipped={flipped}
+          selected={boardActive ? selected : null}
+          targets={targets}
+          lastMove={lastEntry(game)?.move ?? null}
+          checkSquare={status.inCheck ? findKing(position, position.turn) : null}
+          onPress={boardActive ? pressSquare : undefined}
+          onRelease={boardActive ? releaseSquare : undefined}
+          arrows={arrows}
+          wrongSquare={wrong ? wrongEntry.move.to : null}
+        />
+      </div>
+
+      <aside className="detail play-panel practice-panel" aria-live="polite">
+        {/* Qué se practica y cómo responde el rival: un botón compacto con el resumen
+            (los colores de las variantes activas) que abre los ajustes en una ventanita
+            flotante. Así el panel cabe en la altura del tablero. Usa el atributo
+            `popover` del navegador: se cierra con Esc o al hacer clic fuera. */}
+        <button
+          type="button"
+          className="btn practice-toggle"
+          popoverTarget={optionsId}
+          onClick={(e) => {
+            // Coloca la ventanita justo debajo del botón, al menos tan ancha como él.
+            const r = e.currentTarget.getBoundingClientRect()
+            setOptionsPos({ top: r.bottom + 6, left: r.left, minWidth: r.width })
+          }}
+        >
+          <span className="practice-dots" aria-hidden="true">
+            {variants.map((v) => (
+              <span
+                key={v.name}
+                className={`legend-swatch${settings.disabled.includes(v.name) ? ' off' : ''}`}
+                style={{ background: v.color }}
+              />
+            ))}
+          </span>
+          <span className="practice-summary">
+            <span>
+              {variants.length - settings.disabled.length} de {variants.length} variantes
+            </span>
+            <span className="practice-summary-sub">
+              Rival: {settings.rival === 'random' ? 'al azar' : 'lo eliges tú'}
+            </span>
+          </span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div id={optionsId} popover="auto" className="practice-popover" style={optionsPos}>
+          <div className="practice-settings">
+            <div className="practice-setting">
+              <div className="legend-header">
+                <span>Variantes</span>
+                <span className="legend-bulk">
+                  <button type="button" className="link-button" onClick={() => setDisabled([])}>
+                    Todas
+                  </button>
+                  ·
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setDisabled(variants.map((v) => v.name))}
+                  >
+                    Ninguna
+                  </button>
+                </span>
+              </div>
+              <ul className="legend">
+                {variants.map((v) => {
+                  const enabled = !settings.disabled.includes(v.name)
+                  const reachable = passesThrough(v.ids, node.id)
+                  return (
+                    <li key={v.name} className={enabled && reachable ? '' : 'off'}>
+                      <label title={reachable ? undefined : 'Ya no se llega desde esta posición'}>
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={() => toggleVariant(v.name)}
+                        />
+                        <span className="legend-swatch" style={{ background: v.color }} />
+                        <Truncate text={v.name} className="legend-name" />
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+            <div className="practice-setting">
+              <span>Rival</span>
+              <div className="choice-row" role="group" aria-label="Cómo responde el rival">
+                {(
+                  [
+                    ['random', 'Al azar'],
+                    ['choose', 'Lo elijo yo'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`btn choice${settings.rival === mode ? ' selected' : ''}`}
+                    aria-pressed={settings.rival === mode}
+                    onClick={() => onSettings({ ...settings, rival: mode })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Widget aparte a la derecha: tablero grande e información de la posición. */}
-        <section className="detail">
-          <Board
-            position={shown.position}
-            flipped={data.side === 'b'}
-            lastMove={shown.move}
-            className="mini"
-          />
-          <div className="detail-text" aria-live="polite">
-            <h2>{title}</h2>
-            {shown.parent !== null && <p className="current-move">{moveLabel(shown)}</p>}
-            {/* Jugadas hasta la posición elegida: cada una se puede pulsar para ir a ella.
-                Durante la reproducción, las que aún no se han jugado salen atenuadas. */}
-            <p className="moves">
-              {path.length === 0
-                ? 'Posición inicial'
-                : path.map((n) => (
-                    <span key={n.id}>
-                      {n.ply % 2 === 1 && (
-                        <span className="move-number">{Math.floor(n.ply / 2) + 1}.</span>
-                      )}
-                      <button
-                        type="button"
-                        className={[
-                          'move-link',
-                          n === shown && 'current',
-                          playback !== null && n.ply > shown.ply && 'ahead',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        onClick={() => select(n)}
-                      >
-                        {n.san}
-                      </button>{' '}
-                    </span>
-                  ))}
+        <Truncate as="h2" text={nearestName(node) ?? data.name} />
+
+        {wrong ? (
+          <div className="wrong-move" role="alert">
+            <p>
+              <strong>{wrongEntry.san}</strong>{' '}
+              {otherVariant
+                ? 'es de la apertura, pero de una variante desactivada.'
+                : 'no es una jugada de la apertura.'}
             </p>
-            {shown.comment && <p className="comment">{shown.comment}</p>}
-
-            {/* Otras jugadas posibles en lugar de esta (las hermanas). */}
-            {playback === null && siblings.length > 0 && (
-              <div className="siblings">
-                <p className="siblings-title">En lugar de {moveLabel(target)} también se juega</p>
-                <div className="siblings-list">
-                  {siblings.map((s) => (
-                    <button key={s.id} type="button" className="sibling" onClick={() => select(s)}>
-                      <Board
-                        position={s.position}
-                        flipped={data.side === 'b'}
-                        lastMove={s.move}
-                        className="mini"
-                      />
-                      <span className="sibling-move">{moveLabel(s)}</span>
-                      <span className="sibling-name">{optionName(s)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {playback === null ? (
-              <>
-                {/* Moverse a mano por la línea, siempre a la vista. */}
-                <div className="controls nav-controls">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => go(nav.first)}
-                    disabled={nav.first === null}
-                    aria-label="Al inicio"
-                    title="Al inicio (Inicio)"
-                  >
-                    <Icon name="first" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => go(nav.prev)}
-                    disabled={nav.prev === null}
-                    aria-label="Jugada anterior"
-                    title="Anterior (↑)"
-                  >
-                    <Icon name="prev" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => go(nav.next)}
-                    disabled={nav.next === null}
-                    aria-label="Jugada siguiente"
-                    title="Siguiente (↓)"
-                  >
-                    <Icon name="next" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => go(nav.last)}
-                    disabled={nav.last === null}
-                    aria-label="Al final de la línea"
-                    title="Al final de la línea (Fin)"
-                  >
-                    <Icon name="last" />
-                  </button>
-                </div>
-                {path.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-primary play-button"
-                    onClick={() => dispatch({ type: 'start', total: path.length })}
-                  >
-                    <span className="play-label">
-                      <Icon name="play" /> Ver cómo se llega
-                    </span>
-                    <span className="btn-sub">{path.length} jugadas desde el inicio</span>
-                  </button>
-                )}
-              </>
-            ) : (
-              <div className="player">
-                <div
-                  className="progress"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={playback.total}
-                  aria-valuenow={playback.step}
-                >
-                  <div
-                    className="progress-bar"
-                    style={{ width: `${(playback.step / playback.total) * 100}%` }}
-                  />
-                </div>
-                <p className="progress-text">
-                  Jugada {playback.step} de {playback.total}
-                  {playback.step === playback.total && ' · ¡has llegado!'}
-                </p>
-                <div className="controls">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => dispatch({ type: 'first' })}
-                    aria-label="Al inicio"
-                    title="Al inicio (Inicio)"
-                  >
-                    <Icon name="first" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => dispatch({ type: 'prev' })}
-                    aria-label="Jugada anterior"
-                    title="Anterior (←)"
-                  >
-                    <Icon name="prev" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => dispatch({ type: 'toggle' })}
-                    aria-label={playback.playing ? 'Pausar' : 'Reproducir'}
-                    title="Reproducir / pausar (espacio)"
-                  >
-                    <Icon name={playback.playing ? 'pause' : 'play'} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => dispatch({ type: 'next' })}
-                    aria-label="Jugada siguiente"
-                    title="Siguiente (→)"
-                  >
-                    <Icon name="next" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => dispatch({ type: 'last' })}
-                    aria-label="Al final"
-                    title="Al final (Fin)"
-                  >
-                    <Icon name="last" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => dispatch({ type: 'stop' })}
-                    title="Cerrar (Esc)"
-                  >
-                    Cerrar
-                  </button>
-                </div>
-              </div>
-            )}
+            <p>Retrocede una jugada para intentarlo de nuevo.</p>
+            <button type="button" className="btn" onClick={goBack}>
+              ◀ Retroceder
+            </button>
           </div>
-        </section>
-      </div>
-    </main>
+        ) : (
+          <>
+            <p className="status">{message}</p>
+            {/* Al final de una variante, el plan sigue a mano en el panel. */}
+            {end && (
+              <div className="end-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setDialogStep('done')
+                    setClosedEndId(null)
+                  }}
+                >
+                  Ver el plan
+                </button>
+              </div>
+            )}
+            {node.comment && <p className="comment">{node.comment}</p>}
+          </>
+        )}
+
+        <button
+          type="button"
+          className={`btn hint-button${showHints ? ' active' : ''}`}
+          onClick={() => setHintsFor(showHints ? null : node.id)}
+          disabled={!canMove}
+          aria-pressed={showHints}
+        >
+          💡 {showHints ? 'Ocultar pistas' : 'Pistas'}
+          {showHints && (
+            <span className="btn-sub">
+              {choices.length === 1 ? '1 jugada posible' : `${choices.length} jugadas posibles`}
+            </span>
+          )}
+        </button>
+
+        <MoveList
+          store={store}
+          wrongIndex={wrong ? offBookAt : null}
+          emptyText={
+            data.side === 'w'
+              ? 'Juegas con blancas: arrastra una pieza o haz clic en ella y luego en su destino.'
+              : 'Juegas con negras: el rival empieza.'
+          }
+        />
+        <NavControls store={store} />
+
+        <div className="play-actions practice-actions">
+          {/* Desde cualquier posición de la teoría (no tras una jugada incorrecta). */}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setVsPickerOpen(true)}
+            disabled={wrong}
+            title="Jugar contra la máquina desde esta posición"
+          >
+            🤖 Jugar desde aquí
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={restart}
+            disabled={game.history.length === 0}
+          >
+            Empezar de nuevo
+          </button>
+        </div>
+      </aside>
+    </div>
+  )
+}
+
+/**
+ * Desde dónde empieza la partida contra la máquina, para los textos: «el final de la
+ * Variante Cerrada», «la posición inicial» o las jugadas hechas («1.e4 e5 2.Nf3»).
+ */
+function startLabel(node: OpeningNode): string {
+  if (node.endOfLine) return `el final de la ${node.endOfLine.name}`
+  if (node.parent === null) return 'la posición inicial'
+  return pathText(node)
+}
+
+/** Partida contra Stockfish lanzada desde una posición de la apertura. */
+type VsSession = {
+  setup: Setup
+  /** Posición del árbol desde la que se juega. */
+  node: OpeningNode
+  /** Cuántas jugadas son de la variante (se muestran atenuadas). */
+  bookPlies: number
+}
+
+/**
+ * La partida en sí. Va en su propio componente para que el motor (`useEngine`)
+ * solo se cargue mientras se juega y se cierre al volver a la apertura.
+ */
+function OpeningVsGame({
+  session,
+  store,
+  onExit,
+}: {
+  session: VsSession
+  store: GameStore
+  onExit: () => void
+}) {
+  const engine = useEngine()
+  const confirmLeave = () =>
+    !gameInProgress(store, session.bookPlies) || window.confirm('¿Abandonar esta partida?')
+
+  return (
+    <VsGame
+      store={store}
+      engine={engine}
+      setup={session.setup}
+      bookPlies={session.bookPlies}
+      subtitle={`Desde ${startLabel(session.node)}`}
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (!confirmLeave()) return
+              store.setState({ game: gameFromNode(session.node), selected: null })
+              if (engine.status === 'ready') engine.client.newGame().catch(() => undefined)
+            }}
+          >
+            Repetir
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => confirmLeave() && onExit()}
+          >
+            Volver a la apertura
+          </button>
+        </>
+      }
+    />
   )
 }

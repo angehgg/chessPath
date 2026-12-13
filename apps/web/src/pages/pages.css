@@ -511,8 +511,10 @@ kbd {
   transform: none;
 }
 
+/* Altura fija: el panel no crece ni encoge según cuántas jugadas haya. */
 .move-list {
-  max-height: 340px;
+  height: 340px;
+  flex-shrink: 0;
   overflow-y: auto;
 }
 
@@ -740,7 +742,7 @@ kbd {
 .engine-note {
   margin: -8px 0 0;
   font-size: 15px;
-  min-height: 1.45em;
+  height: 2.9em; /* dos líneas siempre: que un aviso largo no mueva el panel */
 }
 
 .credits {
@@ -752,4 +754,801 @@ kbd {
 
 .credits a {
   color: var(--accent);
+}
+
+/* --- Final de variante: botón en el detalle, ventana y partida contra Stockfish --- */
+.opening-layout .end-button {
+  width: 100%;
+  margin-top: 18px;
+  flex-direction: column;
+  padding: 10px 18px;
+  font-weight: 700;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.end-dialog {
+  width: min(92vw, 640px);
+  max-height: 90svh;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-strong);
+}
+
+.end-dialog::backdrop {
+  background: rgba(18, 15, 23, 0.55);
+}
+
+.end-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+}
+
+.end-dialog-kicker {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.end-dialog h2 {
+  margin: 0;
+  color: var(--text-h);
+}
+
+.end-dialog h3 {
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: var(--text-h);
+}
+
+.end-dialog .hint {
+  margin: 0;
+}
+
+.end-dialog-plan {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text-h);
+}
+
+.end-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Jugadas de la variante (teoría) en la lista de la partida. */
+.move-cell.book:not(.current) {
+  opacity: 0.5;
+}
+
+.book-hint {
+  margin: -8px 0 0;
+  font-size: 13px;
+}
+
+/* --- Práctica de una apertura --- */
+.play-panel h2 {
+  margin: 0;
+}
+
+.wrong-move {
+  border: 2px solid #dc2626;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, #dc2626 12%, transparent);
+}
+
+.wrong-move p {
+  margin: 0 0 8px;
+}
+
+.wrong-move strong {
+  font-family: var(--mono);
+  color: #dc2626;
+}
+
+.hint-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hint-button.active {
+  border-color: rgb(22, 163, 74);
+  background: color-mix(in srgb, rgb(22, 163, 74) 15%, transparent);
+}
+
+.move-cell.wrong,
+.move-cell.wrong.current {
+  background: #dc2626;
+  color: #fff;
+  text-decoration: line-through;
+}
+
+/* Panel de práctica de una apertura: nunca más alto que el tablero (que mide
+   min(92vw, 80vh, 640px), ver Board.css). Lo que sobre o falte lo absorbe la lista de
+   jugadas, que tiene su propia barra de desplazamiento; así el panel no se alarga en
+   las aperturas con muchas variantes o comentarios largos. */
+@media (min-width: 901px) {
+  .practice-panel {
+    height: min(92vw, 80vh, 640px);
+    box-sizing: border-box;
+    gap: 12px;
+    /* Último recurso, si ni con la lista al mínimo cabe todo: el panel se desplaza. */
+    overflow-y: auto;
+  }
+
+  /* Todo lo demás conserva su altura… */
+  .practice-panel > * {
+    flex-shrink: 0;
+  }
+
+  /* …y la lista de jugadas se queda con el espacio que quede (como mínimo, 3 filas). */
+  .practice-panel > .move-list {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 72px;
+  }
+}
+
+/* Ajustes de la práctica: variante y cómo responde el rival. */
+.practice-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--map-line);
+}
+
+.practice-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.practice-setting > span {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+.practice-setting select {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--map-line);
+  background: var(--panel);
+  color: var(--text-h);
+}
+
+.practice-setting .choice {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+/* Leyenda de variantes: un color por variante; se activan y desactivan. */
+.legend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.legend-header > span:first-child {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+.legend-bulk {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.link-button {
+  font: inherit;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legend label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.legend label:hover {
+  background: color-mix(in srgb, var(--map-line) 30%, transparent);
+}
+
+.legend input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.legend-name {
+  flex: 1;
+  min-width: 0; /* en un flex, sin esto el texto no se deja cortar */
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+/* Desactivada, o ya no alcanzable desde la posición actual: apagada. */
+.legend li.off label {
+  opacity: 0.35;
+}
+
+.legend li.off .legend-swatch {
+  filter: grayscale(1);
+}
+
+/* Opciones al final de una variante, en el panel. */
+.end-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* --- Evaluador de la partida --- */
+.review-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 15px;
+}
+
+.review-table th,
+.review-table td {
+  padding: 6px 8px;
+  text-align: center;
+}
+
+.review-table th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-table thead th {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+.review-table tbody tr:nth-child(odd) {
+  background: color-mix(in srgb, var(--map-line) 25%, transparent);
+}
+
+.review-table .review-accuracy td {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-h);
+}
+
+.review-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  margin-right: 6px;
+  border-radius: 11px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.review-table .review-symbol {
+  margin-right: 0;
+}
+
+/* Lo que se dice de la jugada vista al revisar. */
+.move-verdict {
+  border-left: 4px solid;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--map-line) 20%, transparent);
+}
+
+.move-verdict p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.move-verdict .link-button {
+  margin-left: 6px;
+}
+
+.move-verdict p + p {
+  margin-top: 4px;
+}
+
+/* Símbolo de la categoría junto a cada jugada de la lista. */
+.move-annotation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  margin-left: 5px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  vertical-align: 2px;
+  box-sizing: border-box;
+}
+
+/* --- Opciones de la partida contra Stockfish (engranaje) --- */
+.opponent-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.opponent-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button:focus-visible {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.options-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.option input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.option-label {
+  display: block;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.end-dialog .option-help {
+  display: block;
+  font-size: 14px;
+}
+
+/* Barra de evaluación: tan alta como el tablero, a su izquierda. */
+.board-with-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.eval-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse; /* la parte blanca crece desde abajo */
+  width: 28px;
+  height: var(--board-size); /* lo mismo que el tablero (ver .vs-layout) */
+  border-radius: 6px;
+  overflow: hidden;
+  background: #3a3542;
+  box-shadow: var(--shadow);
+}
+
+.eval-bar.flipped {
+  flex-direction: column; /* tablero girado: las blancas están arriba */
+}
+
+.eval-bar-white {
+  background: #f3f2f5;
+  transition: height 0.4s ease;
+}
+
+.eval-bar-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  color: #f3f2f5;
+}
+
+/* La cifra va en el extremo del bando que va ganando. */
+.eval-bar:not(.flipped) .eval-bar-label.on-white,
+.eval-bar.flipped .eval-bar-label:not(.on-white) {
+  top: auto;
+  bottom: 4px;
+}
+
+.eval-bar-label.on-white {
+  color: #120f17;
+}
+
+.live-analysis {
+  margin: -8px 0 0;
+  font-size: 15px;
+}
+
+.live-score {
+  font-family: var(--mono);
+}
+
+/* Sugerencia y veredictos: siempre la misma altura (caben dos veredictos). */
+.analysis-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 150px;
+  flex-shrink: 0;
+  overflow: hidden; /* sin barra: el contenido está pensado para caber (ver abajo) */
+}
+
+/* Veredictos compactos, para que quepan dos y la sugerencia en el hueco. */
+.analysis-slot .move-verdict {
+  padding: 4px 8px;
+  font-size: 14px;
+}
+
+.analysis-slot .move-verdict .review-symbol {
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.analysis-slot .live-analysis {
+  font-size: 14px;
+}
+
+.analysis-slot .live-analysis {
+  margin: 0;
+}
+
+/* --- Partida contra Stockfish: el panel mide lo mismo que el tablero --- */
+.vs-layout {
+  /* Tamaño del tablero, en una variable para que lo usen el tablero, la barra y el panel. */
+  --board-size: min(92vw, 80vh, 640px);
+}
+
+/* Con barra, el tablero cede su anchura para que quepan los dos en un móvil. */
+.vs-layout:has(.eval-bar) {
+  --board-size: min(calc(92vw - 38px), 80vh, 640px);
+}
+
+.vs-layout .board {
+  width: var(--board-size);
+}
+
+/* El panel, de arriba abajo: cabecera · análisis · jugadas · acciones. */
+.vs-panel {
+  gap: 12px;
+  padding: 16px;
+}
+
+.vs-panel .hint {
+  margin: 0; /* .hint trae un margen negativo pensado para otro sitio */
+}
+
+.vs-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--map-line);
+}
+
+.vs-panel .opponent-image {
+  width: 56px;
+  height: 56px;
+}
+
+.vs-panel .opponent-name {
+  font-size: 20px;
+}
+
+.vs-panel .engine-note {
+  margin: 0;
+  height: 2.9em; /* dos líneas siempre: un aviso largo no mueve nada */
+  font-size: 14px;
+}
+
+/* Caja de las jugadas: lista arriba, botones de navegación abajo. */
+.vs-moves {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--map-line) 18%, transparent);
+}
+
+.vs-moves .move-list .hint {
+  padding: 8px;
+}
+
+.vs-moves .book-hint {
+  font-size: 13px;
+  padding: 0 4px;
+}
+
+.vs-moves .controls {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.vs-moves .controls .btn {
+  flex: 1;
+  width: auto;
+  height: 40px;
+  font-size: 22px;
+}
+
+.vs-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vs-footer .btn {
+  padding: 8px 10px;
+}
+
+@media (min-width: 901px) {
+  /* Nunca más alto que el tablero: lo que sobra o falta lo absorbe la lista de jugadas. */
+  .vs-panel {
+    height: var(--board-size);
+    box-sizing: border-box;
+    overflow: hidden; /* la única barra de desplazamiento es la de la lista de jugadas */
+  }
+
+  /* Todo lo demás tiene altura fija; la caja de jugadas se queda con lo que sobre
+     (puede encoger del todo: min-height 0). */
+  .vs-header,
+  .analysis-slot,
+  .vs-footer {
+    flex-shrink: 0;
+  }
+
+  .vs-moves {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .vs-moves .move-list {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+
+  .vs-moves .controls {
+    flex-shrink: 0;
+  }
+}
+
+/* --- Apertura detectada (partida local y contra Stockfish) --- */
+.opening-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 4.6em; /* tres líneas siempre: el panel no se mueve al cambiar el texto */
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.opening-info p {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis; /* nombres largos: «…» (el nombre entero en el tooltip) */
+}
+
+.opening-name {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.opening-status.book {
+  color: #16a34a;
+}
+
+.opening-status.out {
+  color: #d97706;
+}
+
+.opening-status.back {
+  color: var(--accent);
+}
+
+/* --- Texto de una línea cortado con «…» (components/Truncate.tsx) --- */
+.truncate {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Recuadro con el texto completo, al pasar el ratón por un texto cortado. */
+.truncate-tip {
+  position: fixed;
+  z-index: 100;
+  max-width: min(360px, 90vw);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--text-h);
+  color: var(--panel);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: var(--shadow-strong);
+  pointer-events: none;
+}
+
+/* --- Botón de ajustes de la práctica y su ventanita flotante --- */
+.practice-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.practice-dots {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+/* Variante desactivada: solo el contorno. */
+.practice-dots .legend-swatch.off {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1.5px var(--map-line);
+}
+
+/* Dos líneas cortas: variantes activas y cómo responde el rival. */
+.practice-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.practice-summary > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.practice-summary-sub {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* El texto de la lista vacía trae un margen negativo pensado para otro sitio. */
+.practice-panel .move-list .hint {
+  margin: 0;
+}
+
+/* El navegador centra los popover en la pantalla; aquí se colocan bajo el botón
+   (top/left/width llegan por `style`, calculados al pulsarlo). */
+.practice-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: max-content; /* crece para que quepan los nombres de las variantes */
+  max-width: min(380px, 92vw);
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-strong);
+}
+
+.practice-popover .practice-settings {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+/* Acciones de la práctica: una encima de otra (los textos no caben en una fila). */
+.practice-actions {
+  flex-direction: column;
+}
+
+.practice-actions .btn {
+  font-size: 14px;
 }
