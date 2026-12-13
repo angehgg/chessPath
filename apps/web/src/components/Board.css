@@ -12,6 +12,8 @@
   user-select: none;
   /* En pantallas táctiles, que arrastrar una pieza no haga scroll de la página. */
   touch-action: none;
+  /* Para colocar encima la capa de flechas. */
+  position: relative;
 }
 
 /* T5.8 — Arrastrar y soltar */
@@ -144,4 +146,102 @@
   width: 100%;
   border-radius: 8px;
   pointer-events: none;
+}
+
+/* Jugada incorrecta: la casilla de destino en rojo. */
+.square.wrong::before {
+  inset: 0;
+  background: rgba(220, 38, 38, 0.6);
+}
+
+/* Flechas (pistas). Capa SVG encima de casillas y piezas; no recibe clics. */
+.arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* El color sale de `color` (verde por defecto, o el de cada variante).
+   Un borde oscuro fino hace que se vean también sobre las casillas claras. */
+.arrows polygon {
+  color: rgb(22, 163, 74);
+  fill: currentColor;
+  fill-opacity: 0.85;
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 0.03;
+  stroke-linejoin: miter;
+}
+
+/* La flecha blanca (varias unidas) necesita algo más de contraste. */
+.arrows polygon.merged {
+  fill-opacity: 0.9;
+  stroke: rgba(0, 0, 0, 0.55);
+}
+
+/* Animación al mover: la pieza sale de su casilla anterior y se desliza a la nueva.
+   La casilla se pone por encima de las demás para que la pieza no quede tapada. */
+.square.animating {
+  z-index: 2;
+}
+
+.piece.sliding {
+  animation: piece-slide 180ms ease-out;
+}
+
+@keyframes piece-slide {
+  from {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+/* Quien tenga activado «reducir movimiento» en su sistema no ve la animación. */
+@media (prefers-reduced-motion: reduce) {
+  .piece.sliding {
+    animation: none;
+  }
+}
+
+/* Marcador de la categoría de una jugada (revisión de la partida): la casilla se
+   tiñe del color de la categoría y lleva un distintivo redondo en la esquina. */
+.square.marked::before {
+  inset: 0;
+  background: color-mix(in srgb, var(--marker) 45%, transparent);
+}
+
+.move-marker {
+  position: absolute;
+  top: 3cqw;
+  right: 3cqw;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36cqw;
+  height: 36cqw;
+  border-radius: 50%;
+  background: var(--marker);
+  color: #fff;
+  font-size: 20cqw;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: marker-pop 200ms ease-out;
+}
+
+@keyframes marker-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .move-marker {
+    animation: none;
+  }
 }
