@@ -7,6 +7,8 @@ import { GameBoard } from '../components/GameBoard'
 import { MoveList, NavControls } from '../components/GamePanel'
 import { useKeyboardNavigation } from '../components/useKeyboardNavigation'
 import { Link } from '../components/Link'
+import { OpeningInfo } from '../components/OpeningInfo'
+import { deviationAt, useOpeningDetection } from '../openings/db/useOpeningDetection'
 import { localGame, useGame } from '../store/gameStore'
 import './pages.css'
 
@@ -15,6 +17,9 @@ export function PlayPage() {
   const newGame = useGame(localGame, (s) => s.newGame)
   const flip = useGame(localGame, (s) => s.flip)
   useKeyboardNavigation(localGame)
+  // Apertura que se está jugando (sin Stockfish: solo nombres y jugadas de teoría).
+  const opening = useOpeningDetection(game)
+  const deviation = opening ? deviationAt(opening, game.history, game.cursor) : null
 
   function handleNewGame() {
     // Evita borrar una partida empezada por un clic sin querer.
@@ -37,6 +42,12 @@ export function PlayPage() {
         </div>
 
         <aside className="detail play-panel">
+          <OpeningInfo
+            opening={opening}
+            history={game.history}
+            cursor={game.cursor}
+            deviation={deviation}
+          />
           <MoveList
             store={localGame}
             emptyText="Empiezan las blancas. Arrastra una pieza o haz clic en ella y luego en su destino."

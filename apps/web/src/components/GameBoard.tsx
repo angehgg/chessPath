@@ -3,7 +3,7 @@
 import { currentPosition, findKing, getRules, lastEntry } from '@chesspath/engine'
 import { useMemo } from 'react'
 import { type GameStore, localGame, useGame } from '../store/gameStore'
-import { Board } from './Board'
+import { type Arrow, Board, type MoveMarker } from './Board'
 
 const RESULT_TEXT = {
   checkmate: (loser: string) => `Jaque mate: ganan las ${loser === 'w' ? 'negras' : 'blancas'}`,
@@ -15,9 +15,18 @@ type GameBoardProps = {
   store?: GameStore
   /** false = el tablero no responde (p. ej. mientras piensa Stockfish). */
   canMove?: boolean
+  /** Marcador de la categoría de la jugada vista (revisión de la partida). */
+  marker?: MoveMarker | null
+  /** Flechas encima del tablero (p. ej. la mejor jugada). */
+  arrows?: readonly Arrow[]
 }
 
-export function GameBoard({ store = localGame, canMove = true }: GameBoardProps) {
+export function GameBoard({
+  store = localGame,
+  canMove = true,
+  marker = null,
+  arrows,
+}: GameBoardProps) {
   const game = useGame(store, (s) => s.game)
   const rulesId = useGame(store, (s) => s.rulesId)
   const flipped = useGame(store, (s) => s.flipped)
@@ -54,6 +63,8 @@ export function GameBoard({ store = localGame, canMove = true }: GameBoardProps)
         checkSquare={status.inCheck ? findKing(position, position.turn) : null}
         onPress={canMove ? pressSquare : undefined}
         onRelease={canMove ? releaseSquare : undefined}
+        marker={marker}
+        arrows={arrows}
       />
       <p className="status" role="status">
         {message}

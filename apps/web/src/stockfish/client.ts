@@ -12,7 +12,7 @@
 //     su `bestmove`. Así un `bestmove` nunca se confunde con el de otra búsqueda.
 
 import { BUILD_URL, type EngineProfile, fallbackProfile } from './capabilities'
-import { parseUci, type UciMessage } from './parse'
+import { type InfoMessage, parseUci, type Score, type UciMessage } from './parse'
 
 export type OptionInfo = { min: number | null; max: number | null; default: string | null }
 
@@ -23,6 +23,17 @@ export type SearchOptions = {
   nodes: number
   /** Límite de tiempo: para que en un dispositivo lento no tarde demasiado. */
   movetimeMs: number
+}
+
+/** Límites de una búsqueda de análisis (a fuerza máxima). */
+export type AnalysisOptions = { nodes: number; movetimeMs: number }
+
+/** Lo que dice el motor de una posición. */
+export type Evaluation = {
+  /** Evaluación desde el bando AL QUE LE TOCA, o `null` si no hay (mate o ahogado). */
+  score: Score | null
+  /** Mejor jugada en UCI, o `null` si no hay ninguna. */
+  bestMove: string | null
 }
 
 /** Cuánto esperar a que arranque el motor antes de darlo por fallido. */
@@ -174,6 +185,32 @@ export class StockfishClient {
       this.send(`go nodes ${opts.nodes} movetime ${opts.movetimeMs}`)
       const msg = await this.waitFor((m) => m.type === 'bestmove')
       return msg.move
+    })
+  }
+
+  /**
+   * Evalúa una posición a FUERZA MÁXIMA (para el análisis de la partida): devuelve la
+   * evaluación de la última línea `info` completa y la mejor jugada.
+   */
+  evaluate(fen: string, opts: AnalysisOptions): Promise<Evaluation> {
+    return this.enqueue(async () => {
+      this.send('setoption name UCI_LimitStrength value false')
+      await this.isReady()
+      this.send(`position fen ${fen}`)
+      // Mientras busca, el motor manda líneas `info` cada vez más profundas: nos
+      // quedamos con la última que tenga evaluación definitiva (no un límite a medias).
+      const last: { info: InfoMessage | null } = { info: null }
+      const collect = (m: UciMessage) => {
+        if (m.type === 'info' && m.score !== null && !m.bound && m.multipv === 1) last.info = m
+      }
+      this.listeners.add(collect)
+      try {
+        this.send(`go nodes ${opts.nodes} movetime ${opts.movetimeMs}`)
+        const msg = await this.waitFor((m) => m.type === 'bestmove')
+        return { score: last.info?.score ?? null, bestMove: msg.move }
+      } finally {
+        this.listeners.delete(collect)
+      }
     })
   }
 

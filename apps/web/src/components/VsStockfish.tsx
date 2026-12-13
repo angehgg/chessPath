@@ -1,0 +1,576 @@
+// Piezas para jugar contra Stockfish, compartidas por la página «Jugar contra
+// Stockfish» y por el final de variante de las aperturas:
+//
+// - `LevelPicker`: el selector de nivel con miniaturas.
+// - `EngineBadge`: estado del motor (cargando, listo, error).
+// - `VsGame`: la partida en sí (tablero + panel). Recibe el store de la partida,
+//   así cada pantalla tiene la suya.
+//
+// Niveles, `useEngine` y utilidades: stockfish/session.ts.
+
+import {
+  type Color,
+  currentPosition,
+  type Game,
+  getRules,
+  moveToSan,
+  toFen,
+} from '@chesspath/engine'
+import { type ReactNode, useEffect, useState } from 'react'
+import { CATEGORIES, type MoveReview, reviewMoves } from '../analysis/review'
+import { useGameReview } from '../analysis/useGameReview'
+import { formatScore, whiteScore } from '../analysis/score'
+import { useLiveEvals } from '../analysis/useLiveEval'
+import { deviationAt, useOpeningDetection } from '../openings/db/useOpeningDetection'
+import { type GameStore, useGame } from '../store/gameStore'
+import type { SearchOptions } from '../stockfish/client'
+import type { Score } from '../stockfish/parse'
+import { type EngineState, LEVELS, type Setup } from '../stockfish/session'
+import { uciToMove } from '../stockfish/uci'
+import { useVsSettings } from '../stockfish/vsSettings'
+import { EvalBar } from './EvalBar'
+import { GameBoard } from './GameBoard'
+import { MoveList, NavControls } from './GamePanel'
+import { Icon } from './Icon'
+import { OptionsDialog } from './OptionsDialog'
+import { ReviewDialog } from './ReviewDialog'
+import { OpeningInfo } from './OpeningInfo'
+import { useKeyboardNavigation } from './useKeyboardNavigation'
+
+/**
+ * Límites de búsqueda. Limitamos sobre todo por NODOS, para que la fuerza sea la
+ * misma en un PC y en un móvil (el dispositivo solo cambia cuánto tarda). El
+ * tiempo es un tope de seguridad para que en un móvil lento no se eternice.
+ */
+function searchOptions(elo: number | null): SearchOptions {
+  return elo === null
+    ? { elo: null, nodes: 3_000_000, movetimeMs: 5_000 }
+    : { elo, nodes: 1_000_000, movetimeMs: 2_000 }
+}
+
+/** Color de la flecha con la mejor jugada al revisar la partida. */
+const BEST_ARROW = '#16a34a'
+
+/** Color de la flecha del análisis en tiempo real. */
+const LIVE_ARROW = '#2563eb'
+
+/** Si Stockfish contesta en 20 ms parece un robot: esperamos al menos esto. */
+const MIN_THINK_MS = 600
+
+/** Con «Verificar jugadas»: tiempo mínimo para leer el veredicto de tu jugada. */
+const VERDICT_THINK_MS = 1_500
+
+export function EngineBadge({ engine }: { engine: EngineState }) {
+  if (engine.status === 'loading') return <p className="engine-badge">Cargando el motor…</p>
+  if (engine.status === 'error') return <p className="engine-badge error">{engine.message}</p>
+  const { client } = engine
+  const threads = client.profile.threads
+  return (
+    <p className="engine-badge">
+      {client.name} · {threads} {threads === 1 ? 'hilo' : 'hilos'}
+    </p>
+  )
+}
+
+/** Rejilla de niveles con su miniatura. `value` es el índice en `LEVELS`. */
+export function LevelPicker({
+  value,
+  onChange,
+}: {
+  value: number
+  onChange: (index: number) => void
+}) {
+  return (
+    <div className="choice-grid level-grid">
+      {LEVELS.map((level, i) => (
+        <button
+          key={level.label}
+          type="button"
+          className={`btn choice level-choice${value === i ? ' selected' : ''}`}
+          aria-pressed={value === i}
+          onClick={() => onChange(i)}
+        >
+          <img className="level-image" src={level.image} alt="" />
+          <span className="level-text">
+            <span className="level-name">{level.label}</span>
+            <span className="btn-sub">
+              {level.elo === null ? 'sin límite' : `${level.elo} Elo`}
+            </span>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+type VsGameProps = {
+  store: GameStore
+  engine: EngineState
+  setup: Setup
+  /**
+   * Jugadas del principio que no forman parte de la partida, sino de la teoría
+   * (al jugar desde el final de una variante). Se muestran atenuadas.
+   */
+  bookPlies?: number
+  /** Texto bajo el rival, p. ej. «Desde: Variante Cerrada». */
+  subtitle?: string
+  /** Botones propios de cada pantalla (nueva partida, volver al árbol...). */
+  actions: ReactNode
+}
+
+export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions }: VsGameProps) {
+  const game = useGame(store, (s) => s.game)
+  const flip = useGame(store, (s) => s.flip)
+  const flipped = useGame(store, (s) => s.flipped)
+  const goTo = useGame(store, (s) => s.goTo)
+  const [engineError, setEngineError] = useState(false)
+  const [settings, updateSetting] = useVsSettings()
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  useKeyboardNavigation(store)
+
+  const client = engine.status === 'ready' ? engine.client : null
+  const engineColor: Color = setup.human === 'w' ? 'b' : 'w'
+  const rules = getRules('standard')
+  const position = currentPosition(game)
+  const status = rules.status(position)
+  const over = status.result !== 'ongoing'
+  const atEnd = game.cursor === game.history.length
+
+  // ¿Ha terminado la partida? Por mate/ahogado en la ÚLTIMA posición, o porque la
+  // persona pulsó «Terminar y analizar» (se guarda qué historial se terminó: si
+  // empieza otra partida, el historial es otro y vuelve a estar en juego).
+  const finalPosition = game.history.at(-1)?.position ?? game.initial
+  const finalStatus = rules.status(finalPosition)
+  const [stoppedHistory, setStoppedHistory] = useState<Game['history'] | null>(null)
+  const ended = finalStatus.result !== 'ongoing' || stoppedHistory === game.history
+
+  // A Stockfish le toca si estamos al final de la partida (no rebobinados), es su
+  // turno y la partida no ha terminado. "Está pensando" no hace falta guardarlo en
+  // un estado: se deduce de lo anterior.
+  const engineTurn = atEnd && !over && !ended && position.turn === engineColor
+
+  // --- Evaluador: al terminar, Stockfish analiza la partida a fuerza máxima. ---
+  const review = useGameReview(client, game, bookPlies, ended)
+  // Historial cuyo resumen se cerró (para no volver a abrirlo solo).
+  const [closedSummary, setClosedSummary] = useState<Game['history'] | null>(null)
+  const summaryOpen = ended && closedSummary !== game.history
+  // --- Análisis en tiempo real ---
+  // Qué posiciones evaluar, la más urgente primero:
+  //  1. la del tablero (barra y mejor jugada);
+  //  2. con «Verificar jugadas», las de la partida que falten, de la última hacia
+  //     atrás (la jugada i se juzga con la posición de antes y la de después).
+  // Al terminar la partida ya no hace falta lo 2: lo hace el análisis completo.
+  const fen = toFen(position)
+  const positions = [game.initial, ...game.history.map((e) => e.position)]
+  const wanted: string[] = []
+  if (engineTurn) {
+    // Le toca al rival: solo lo justo para el veredicto de tu última jugada (la
+    // posición de después y la de antes). Con eso listo, la caché no pide nada más
+    // y el rival tiene el motor para él solo.
+    if (settings.liveReview && game.history.length > bookPlies)
+      wanted.push(fen, toFen(positions[positions.length - 2]!))
+  } else {
+    if (settings.evalBar || settings.showBest || settings.liveReview) wanted.push(fen)
+    if (settings.liveReview && !ended)
+      for (let i = positions.length - 1; i >= Math.min(bookPlies, positions.length - 1); i--)
+        wanted.push(toFen(positions[i]!))
+  }
+  // Al salir de la teoría: la jugada hecha y las de teoría, para compararlas
+  // (lo último de la lista: es lo menos urgente).
+  const opening = useOpeningDetection(game)
+  const deviation = opening ? deviationAt(opening, game.history, game.cursor) : null
+  if (deviation && !engineTurn && deviation.book.length > 0)
+    for (const p of [deviation.played, ...deviation.book]) wanted.push(toFen(p.position))
+  // El motor es uno: no le pedimos nada mientras analiza la partida terminada.
+  const cache = useLiveEvals(client, wanted, !(ended && review.status === 'running'))
+  const currentEval = cache.get(fen) ?? null
+
+  // Jugadas: las del análisis completo si ya está; si no, las verificadas en vivo.
+  // Una jugada se puede juzgar si están evaluadas la posición de antes y la de
+  // después (o la de después es mate/ahogado: no necesita motor).
+  let moves: readonly (MoveReview | undefined)[] | null = null
+  if (review.status === 'done') moves = review.moves
+  else if (settings.liveReview) {
+    const evals = positions.map((p) => cache.get(toFen(p)) ?? null)
+    const ready = (i: number) =>
+      evals[i] !== null || rules.status(positions[i]!).result !== 'ongoing'
+    moves = reviewMoves(game.initial, game.history, evals, bookPlies).map((m, i) =>
+      i < bookPlies || (evals[i] !== null && ready(i + 1)) ? m : undefined,
+    )
+  }
+  // Con «Verificar jugadas», Stockfish no contesta hasta tener el veredicto de tu
+  // jugada: así lo ves en el tablero antes de que llegue su respuesta.
+  const last = game.history.length - 1
+  const verdictPending =
+    settings.liveReview &&
+    engineTurn &&
+    client !== null &&
+    last >= bookPlies &&
+    moves !== null &&
+    moves[last] === undefined
+  const thinking = engineTurn && client !== null && !engineError && !verdictPending
+
+  // Con veredicto, un poco más de pausa para que dé tiempo a leerlo.
+  const minThink = settings.liveReview ? VERDICT_THINK_MS : MIN_THINK_MS
+  useEffect(() => {
+    const pos = currentPosition(game)
+    const isEngineTurn =
+      !ended &&
+      game.cursor === game.history.length &&
+      getRules('standard').status(pos).result === 'ongoing' &&
+      pos.turn === engineColor
+    if (client === null || !isEngineTurn || verdictPending) return
+
+    // `cancelled` se activa si algo cambia antes de que conteste (el usuario
+    // rebobina, empieza otra partida, sale de la página...).
+    let cancelled = false
+    const started = performance.now()
+
+    client
+      .bestMove(toFen(pos), searchOptions(setup.elo))
+      .then(async (uci) => {
+        const wait = minThink - (performance.now() - started)
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+        if (cancelled || uci === null) return
+        // Validamos la jugada con NUESTRO motor antes de jugarla.
+        const move = uciToMove(pos, uci)
+        if (move) store.getState().playMove(move)
+      })
+      .catch(() => {
+        if (!cancelled) setEngineError(true)
+      })
+
+    return () => {
+      cancelled = true
+      client.stop() // que deje de pensar en una posición que ya no interesa
+    }
+  }, [client, game, ended, engineColor, setup.elo, store, verdictPending, minThink])
+
+  // La jugada que se está viendo (la que llevó a la posición del tablero) y su análisis.
+  const shownMove = moves && game.cursor > 0 ? moves[game.cursor - 1] : undefined
+  const shownEntry = game.cursor > 0 ? game.history[game.cursor - 1] : undefined
+
+  let resultText = 'Partida terminada'
+  if (finalStatus.result === 'checkmate')
+    resultText = `Jaque mate: ganan las ${finalPosition.turn === 'w' ? 'negras' : 'blancas'}`
+  else if (finalStatus.result === 'stalemate') resultText = 'Tablas por ahogado'
+
+  // Marcador en el tablero: la casilla de destino de la jugada vista, con su categoría.
+  const marker =
+    shownMove && shownEntry
+      ? {
+          square: shownEntry.move.to,
+          symbol: CATEGORIES[shownMove.category].symbol,
+          color: CATEGORIES[shownMove.category].color,
+          label: CATEGORIES[shownMove.category].name,
+        }
+      : null
+  // Tu última jugada, si no es la que se ve (p. ej. Stockfish ya ha contestado y el
+  // tablero muestra su respuesta): para enseñar su veredicto también.
+  let yourIndex = -1
+  for (let i = game.cursor - 2; i >= bookPlies; i--) {
+    if (positions[i]!.turn === setup.human) {
+      yourIndex = i
+      break
+    }
+  }
+  const yourMove =
+    yourIndex >= 0 && shownMove?.color !== setup.human ? moves?.[yourIndex] : undefined
+
+  // Si no fue la mejor, una flecha con lo que habría jugado Stockfish (desde la
+  // posición anterior: por eso se dibuja sobre el tablero de después, como pista).
+  // Solo al revisar la partida terminada: mientras se juega, solo el veredicto.
+  const bestMove =
+    ended && shownMove?.best && missedBest(shownMove)
+      ? uciToMove(
+          game.cursor > 1 ? game.history[game.cursor - 2]!.position : game.initial,
+          shownMove.best.uci,
+        )
+      : null
+  const arrows = bestMove ? [{ from: bestMove.from, to: bestMove.to, color: BEST_ARROW }] : []
+
+  // «Mostrar mejores jugadas»: la de la posición del tablero, en flecha azul.
+  // (No en una partida terminada sin rebobinar: ya no hay nada que jugar.)
+  const suggestion =
+    settings.showBest && currentEval?.bestMove && !over
+      ? uciToMove(position, currentEval.bestMove)
+      : null
+  if (suggestion) arrows.push({ from: suggestion.from, to: suggestion.to, color: LIVE_ARROW })
+  const suggestionSan = suggestion ? moveToSan(position, suggestion) : undefined
+
+  // Barra: la evaluación más reciente que haya, de la posición del tablero o de
+  // alguna anterior (mientras llega la nueva, se queda donde estaba).
+  let barScore: Score | null = null
+  let barText: string | undefined
+  for (let i = game.cursor; i >= 0 && barScore === null; i--) {
+    const score = cache.get(toFen(positions[i]!))?.score
+    if (score) barScore = whiteScore(score, positions[i]!.turn)
+  }
+  // En mate/ahogado no hay evaluación del motor: la deducimos.
+  if (status.result === 'checkmate') {
+    barScore = { kind: 'mate', value: position.turn === 'w' ? -1 : 1 }
+    barText = position.turn === 'w' ? '0-1' : '1-0'
+  } else if (status.result === 'stalemate') {
+    barScore = { kind: 'cp', value: 0 }
+    barText = '½'
+  }
+
+  // Sin «deshacer», solo se juega desde la última posición (mirar atrás sí se puede).
+  const canMove =
+    !ended && !engineTurn && position.turn === setup.human && (atEnd || settings.allowTakeback)
+
+  const annotations = moves?.map((m) =>
+    m
+      ? {
+          symbol: CATEGORIES[m.category].symbol,
+          color: CATEGORIES[m.category].color,
+          label: CATEGORIES[m.category].name,
+        }
+      : undefined,
+  )
+
+  let note: string | null = null
+  if (engineError) note = 'Stockfish ha dejado de responder. Empieza otra partida.'
+  else if (engine.status === 'error') note = engine.message
+  else if (engine.status === 'loading') note = 'Cargando el motor…'
+  else if (ended && review.status === 'running')
+    note = `Analizando la partida… (${review.done} de ${review.total})`
+  else if (ended) note = resultText
+  else if (verdictPending) note = 'Comprobando tu jugada…'
+  else if (thinking) note = 'Stockfish está pensando…'
+  else if (!over && !atEnd && (position.turn === engineColor || !settings.allowTakeback))
+    note = 'Estás viendo una jugada anterior. Ve al final para seguir.'
+
+  function finishAndReview() {
+    if (!window.confirm('¿Terminar la partida y analizarla?')) return
+    setStoppedHistory(game.history)
+    setClosedSummary(null)
+  }
+
+  /** Cierra el resumen y va a la primera jugada propia para revisarla. */
+  function startReview() {
+    setClosedSummary(game.history)
+    goTo(Math.min(bookPlies + 1, game.history.length))
+  }
+
+  return (
+    <div className="play-layout vs-layout">
+      {optionsOpen && (
+        <OptionsDialog
+          settings={settings}
+          onChange={updateSetting}
+          onClose={() => setOptionsOpen(false)}
+        />
+      )}
+      {summaryOpen && (
+        <ReviewDialog
+          result={resultText}
+          review={review}
+          human={setup.human}
+          onReview={startReview}
+          onClose={() => setClosedSummary(game.history)}
+        />
+      )}
+
+      <div className="board-with-bar">
+        {settings.evalBar && <EvalBar score={barScore} flipped={flipped} text={barText} />}
+        <div className="play-board">
+          <GameBoard store={store} canMove={canMove} marker={marker} arrows={arrows} />
+        </div>
+      </div>
+
+      <aside className="detail play-panel vs-panel">
+        {/* Cabecera: el rival (miniatura, nivel, Elo), el engranaje y el aviso de estado. */}
+        <header className="vs-header">
+          <div className="opponent">
+            <img className="opponent-image" src={setup.image} alt="" />
+            <div className="opponent-info">
+              <p className="opponent-name">
+                <span>{setup.label}</span>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setOptionsOpen(true)}
+                  aria-label="Opciones de la partida"
+                  title="Opciones de la partida"
+                >
+                  <Icon name="gear" />
+                </button>
+              </p>
+              <p className="opponent-meta">
+                Stockfish · {setup.elo === null ? 'sin límite' : `${setup.elo} Elo`}
+              </p>
+              <p className="opponent-meta">
+                Juegas con {setup.human === 'w' ? 'blancas' : 'negras'}
+              </p>
+              {subtitle && <p className="opponent-meta">{subtitle}</p>}
+            </div>
+          </div>
+          <OpeningInfo
+            opening={opening}
+            history={game.history}
+            cursor={game.cursor}
+            deviation={deviation}
+            evals={cache}
+          />
+          <p
+            className={`engine-note${engineError || engine.status === 'error' ? ' error' : ''}`}
+            role="status"
+          >
+            {note ?? ' '}
+          </p>
+        </header>
+
+        {/* Las jugadas: lista (ocupa el espacio que sobre) y navegación debajo. */}
+        <section className="vs-moves" aria-label="Jugadas">
+          <MoveList
+            store={store}
+            bookPlies={bookPlies}
+            annotations={annotations}
+            emptyText={
+              setup.human === 'w'
+                ? 'Te toca: empiezas tú.'
+                : 'Stockfish juega con blancas y empieza.'
+            }
+          />
+          {bookPlies > 0 && <p className="hint book-hint">En gris, las jugadas de la variante.</p>}
+          <NavControls store={store} />
+        </section>
+
+        {/* Hueco de ALTURA FIJA para el análisis (sugerencia y veredictos): así el
+            panel no cambia de tamaño cuando aparecen o desaparecen. */}
+        {(settings.liveReview || settings.showBest || ended) && (
+          <div className="analysis-slot">
+            {/* «Mostrar mejores jugadas»: evaluación y mejor jugada del tablero. */}
+            {settings.showBest && !over && (
+              <p className="live-analysis">
+                {currentEval?.score ? (
+                  <>
+                    <strong className="live-score">
+                      {formatScore(whiteScore(currentEval.score, position.turn))}
+                    </strong>
+                    {suggestionSan && (
+                      <>
+                        {' '}
+                        · Mejor: <strong>{suggestionSan}</strong> (flecha azul)
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <span className="hint">
+                    {engineTurn ? 'En pausa: juega Stockfish.' : 'Buscando la mejor jugada…'}
+                  </span>
+                )}
+              </p>
+            )}
+
+            {/* «Verificar jugadas»: la jugada vista aún no tiene veredicto. */}
+            {settings.liveReview &&
+              !verdictPending &&
+              !shownMove &&
+              shownEntry &&
+              game.cursor > bookPlies && (
+                <p className="hint live-analysis">
+                  Comprobando <strong>{shownEntry.san}</strong>…
+                </p>
+              )}
+
+            {/* Revisión: qué tal fue la jugada que se está viendo... */}
+            {shownMove && shownEntry && (
+              <MoveVerdict
+                review={shownMove}
+                san={shownEntry.san}
+                who={shownMove.color === setup.human ? 'tuya' : 'Stockfish'}
+                arrow={bestMove !== null}
+              />
+            )}
+            {/* ...y tu última jugada, si el tablero ya muestra la respuesta de Stockfish. */}
+            {yourMove && (
+              <MoveVerdict
+                review={yourMove}
+                san={game.history[yourIndex]!.san}
+                who="tu jugada anterior"
+                onShow={ended ? () => goTo(yourIndex + 1) : undefined}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Acciones de la partida. */}
+        <footer className="vs-footer">
+          <div className="play-actions">
+            {ended ? (
+              <button type="button" className="btn" onClick={() => setClosedSummary(null)}>
+                Ver resumen
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={finishAndReview}
+                disabled={game.history.length <= bookPlies}
+              >
+                Terminar y analizar
+              </button>
+            )}
+            <button type="button" className="btn" onClick={flip}>
+              Girar tablero
+            </button>
+          </div>
+          <div className="play-actions">{actions}</div>
+        </footer>
+      </aside>
+    </div>
+  )
+}
+
+/** ¿Había una jugada claramente mejor? (Si fue la mejor o de teoría, no.) */
+function missedBest(m: MoveReview): boolean {
+  return m.best !== null && m.category !== 'best' && m.category !== 'book'
+}
+
+/**
+ * Recuadro con el veredicto de una jugada: «?! e4: imprecisión (tuya)» y, si había
+ * algo mejor, cuál era. `arrow`: la flecha verde está en el tablero; `onShow`: botón
+ * para ir a esa jugada (y ver allí la flecha).
+ */
+function MoveVerdict({
+  review,
+  san,
+  who,
+  arrow = false,
+  onShow,
+}: {
+  review: MoveReview
+  san: string
+  who: string
+  arrow?: boolean
+  onShow?: () => void
+}) {
+  const category = CATEGORIES[review.category]
+  return (
+    <div className="move-verdict" style={{ borderColor: category.color }}>
+      <p>
+        <span className="review-symbol" style={{ background: category.color }}>
+          {category.symbol}
+        </span>
+        <span>
+          <strong>{san}</strong>: {category.name.toLowerCase()} ({who})
+        </span>
+      </p>
+      {missedBest(review) && review.best && (
+        <p className="hint">
+          <span>
+            Mejor era <strong>{review.best.san}</strong>
+            {arrow && ' (flecha verde)'}.
+          </span>
+          {onShow && (
+            <button type="button" className="link-button" onClick={onShow}>
+              Verla en el tablero
+            </button>
+          )}
+        </p>
+      )}
+    </div>
+  )
+}

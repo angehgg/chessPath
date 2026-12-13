@@ -7,8 +7,28 @@ import { canGoBack, canGoForward } from '@chesspath/engine'
 import { type GameStore, useGame } from '../store/gameStore'
 import { Icon } from './Icon'
 
-/** Lista de jugadas en filas «1. e4 e5». Al pulsar una se ve la posición tras ella. */
-export function MoveList({ store, emptyText }: { store: GameStore; emptyText: string }) {
+/** Símbolo junto a una jugada de la lista. */
+export type Annotation = { symbol: string; color: string; label: string }
+
+/**
+ * Lista de jugadas en filas «1. e4 e5». Al pulsar una se ve la posición tras ella.
+ * Las `bookPlies` primeras son teoría (no se jugaron en esta partida) y salen atenuadas.
+ */
+export function MoveList({
+  store,
+  emptyText,
+  bookPlies = 0,
+  wrongIndex = null,
+  annotations,
+}: {
+  store: GameStore
+  emptyText: string
+  bookPlies?: number
+  /** Índice de una jugada incorrecta (se marca en rojo), o `null`. */
+  wrongIndex?: number | null
+  /** Símbolo de color junto a cada jugada (categoría tras analizar la partida). */
+  annotations?: readonly (Annotation | undefined)[]
+}) {
   const game = useGame(store, (s) => s.game)
   const goTo = useGame(store, (s) => s.goTo)
 
@@ -25,11 +45,20 @@ export function MoveList({ store, emptyText }: { store: GameStore; emptyText: st
     return (
       <button
         type="button"
-        className={`move-cell${current ? ' current' : ''}`}
+        className={`move-cell${current ? ' current' : ''}${index < bookPlies ? ' book' : ''}${index === wrongIndex ? ' wrong' : ''}`}
         aria-current={current ? 'step' : undefined}
         onClick={() => goTo(index + 1)}
       >
         {entry.san}
+        {annotations?.[index] && (
+          <span
+            className="move-annotation"
+            style={{ background: annotations[index].color }}
+            title={annotations[index].label}
+          >
+            {annotations[index].symbol}
+          </span>
+        )}
       </button>
     )
   }
