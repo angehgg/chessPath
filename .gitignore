@@ -6,3 +6,5 @@ dist/
 apps/web/public/stockfish/
 # Marcas de Windows en ficheros descargados (WSL)
 *:Zone.Identifier
+# Base de aperturas: se genera desde data/openings (scripts/build-openings.ts)
+apps/web/public/openings/
