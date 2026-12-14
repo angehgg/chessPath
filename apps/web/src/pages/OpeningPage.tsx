@@ -17,6 +17,7 @@
 import { currentPosition, findKing, getRules, lastEntry, type Square } from '@chesspath/engine'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { type Arrow, Board } from '../components/Board'
+import { Collapsible } from '../components/Collapsible'
 import { EndOfLineDialog } from '../components/EndOfLineDialog'
 import { MoveList, NavControls } from '../components/GamePanel'
 import { Link } from '../components/Link'
@@ -97,12 +98,14 @@ function OpeningView({ tree }: { tree: OpeningTree }) {
         </Link>
       </nav>
       <header className="page-header">
-        <h1>{data.name}</h1>
+        {/* Cabecera compacta: nombre y alias en una línea y el resumen recortado, para
+            que el tablero quepa entero en la pantalla (ver .opening-page en pages.css). */}
+        <div className="title-row">
+          <h1>{data.name}</h1>
+          {data.alias && <p className="alias">{data.alias}</p>}
+        </div>
         {vs === null ? (
-          <>
-            {data.alias && <p className="alias">{data.alias}</p>}
-            <p className="summary">{data.summary}</p>
-          </>
+          <Collapsible text={data.summary} className="summary" />
         ) : (
           <p className="summary">
             Partida contra Stockfish desde <strong>{startLabel(vs.node)}</strong>.
@@ -151,7 +154,12 @@ function Practice({
 
   // Ventanita de ajustes (variantes y rival): su id y dónde se coloca.
   const optionsId = useId()
-  const [optionsPos, setOptionsPos] = useState<{ top: number; left: number; minWidth: number }>()
+  const [optionsPos, setOptionsPos] = useState<{
+    top: number
+    left: number
+    minWidth: number
+    maxWidth: number
+  }>()
   // Pistas visibles en esta posición (id del nodo). Al mover, desaparecen.
   const [hintsFor, setHintsFor] = useState<string | null>(null)
   // Final de variante cuya ventana ya se cerró (para no volver a abrirla sola).
@@ -340,8 +348,17 @@ function Practice({
           popoverTarget={optionsId}
           onClick={(e) => {
             // Coloca la ventanita justo debajo del botón, al menos tan ancha como él.
+            // Sin salirse por la derecha: en el móvil el botón ocupa casi todo el ancho
+            // y la ventanita, más ancha, se cortaría con el borde de la pantalla.
             const r = e.currentTarget.getBoundingClientRect()
-            setOptionsPos({ top: r.bottom + 6, left: r.left, minWidth: r.width })
+            const maxWidth = Math.min(380, window.innerWidth - 16)
+            const left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - maxWidth))
+            setOptionsPos({
+              top: r.bottom + 6,
+              left,
+              minWidth: Math.min(r.width, maxWidth),
+              maxWidth,
+            })
           }}
         >
           <span className="practice-dots" aria-hidden="true">
