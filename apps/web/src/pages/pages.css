@@ -745,17 +745,6 @@ kbd {
   height: 2.9em; /* dos líneas siempre: que un aviso largo no mueva el panel */
 }
 
-.credits {
-  margin: 8px 0 0;
-  font-size: 13px;
-  text-align: center;
-  opacity: 0.8;
-}
-
-.credits a {
-  color: var(--accent);
-}
-
 /* --- Final de variante: botón en el detalle, ventana y partida contra Stockfish --- */
 .opening-layout .end-button {
   width: 100%;
@@ -1206,12 +1195,6 @@ kbd {
 }
 
 /* Barra de evaluación: tan alta como el tablero, a su izquierda. */
-.board-with-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
 .eval-bar {
   position: relative;
   display: flex;
@@ -1265,52 +1248,98 @@ kbd {
   font-family: var(--mono);
 }
 
-/* Sugerencia y veredictos: siempre la misma altura (caben dos veredictos). */
-.analysis-slot {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 150px;
-  flex-shrink: 0;
-  overflow: hidden; /* sin barra: el contenido está pensado para caber (ver abajo) */
-}
-
-/* Veredictos compactos, para que quepan dos y la sugerencia en el hueco. */
-.analysis-slot .move-verdict {
-  padding: 4px 8px;
-  font-size: 14px;
-}
-
-.analysis-slot .move-verdict .review-symbol {
-  min-width: 20px;
-  height: 20px;
-  font-size: 11px;
-}
-
-.analysis-slot .live-analysis {
-  font-size: 14px;
-}
-
-.analysis-slot .live-analysis {
-  margin: 0;
-}
-
-/* --- Partida contra Stockfish: el panel mide lo mismo que el tablero --- */
+/* --- Partida contra Stockfish, con la distribución de chess.com ---
+   A la izquierda, de arriba abajo: la tira del rival, el tablero (con la barra de
+   evaluación al lado) y tu tira. A la derecha, el panel, tan alto como todo eso. */
 .vs-layout {
-  /* Tamaño del tablero, en una variable para que lo usen el tablero, la barra y el panel. */
-  --board-size: min(92vw, 80vh, 640px);
+  --strip: 40px; /* alto de cada tira de jugador */
+  --strip-gap: 8px; /* hueco entre tira y tablero */
+  /* Tamaño del tablero: lo usan el tablero, la barra y el panel. A lo alto, la ventana
+     menos lo de encima («← Menú» y el título), las dos tiras y los márgenes (~240px). */
+  --board-size: min(92vw, 640px, max(260px, calc(100svh - 240px)));
 }
 
 /* Con barra, el tablero cede su anchura para que quepan los dos en un móvil. */
 .vs-layout:has(.eval-bar) {
-  --board-size: min(calc(92vw - 38px), 80vh, 640px);
+  --board-size: min(calc(92vw - 38px), 640px, max(260px, calc(100svh - 240px)));
 }
 
 .vs-layout .board {
   width: var(--board-size);
 }
 
-/* El panel, de arriba abajo: cabecera · análisis · jugadas · acciones. */
+/* Rejilla: tira / tablero / tira, y la barra (si está) en una columna a la izquierda
+   del tablero. Las tiras van alineadas con el tablero, no con la barra. */
+.vs-board-area {
+  display: grid;
+  grid-template-columns: var(--board-size);
+  grid-template-rows: var(--strip) var(--board-size) var(--strip);
+  gap: var(--strip-gap) 10px;
+}
+
+.vs-board-area:has(.eval-bar) {
+  grid-template-columns: 28px var(--board-size);
+}
+
+.vs-board-area .player-strip,
+.vs-board-area .play-board {
+  grid-column: -2;
+}
+
+.vs-board-area .strip-top {
+  grid-row: 1;
+}
+
+.vs-board-area .eval-bar,
+.vs-board-area .play-board {
+  grid-row: 2;
+}
+
+.vs-board-area .strip-bottom {
+  grid-row: 3;
+}
+
+/* «Juegan las blancas» sobra entre tablero y tira (el estado ya sale en el panel y el
+   jaque en el tablero): se oculta a la vista, pero los lectores de pantalla lo leen. */
+.vs-board-area .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.player-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.player-strip-image {
+  width: var(--strip);
+  height: var(--strip);
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.player-strip-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-h);
+  white-space: nowrap;
+}
+
+.player-strip-meta {
+  font-size: 14px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* El panel, de arriba abajo: título · mensajes · jugadas · acciones. */
 .vs-panel {
   gap: 12px;
   padding: 16px;
@@ -1323,27 +1352,76 @@ kbd {
 .vs-header {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
+  gap: 2px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--map-line);
 }
 
-.vs-panel .opponent-image {
-  width: 56px;
-  height: 56px;
+.vs-title-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.vs-panel .opponent-name {
+.vs-title {
+  flex: 1;
+  margin: 0;
   font-size: 20px;
+}
+
+.vs-subtitle {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+/* Mensajes: el aviso de estado (como un «bocadillo») y, con análisis, la sugerencia y
+   los veredictos. Altura fija: el panel no se mueve al cambiar lo que dicen. */
+.vs-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow: hidden; /* sin barra: el contenido está pensado para caber */
+}
+
+.vs-messages.with-analysis {
+  height: 200px;
 }
 
 .vs-panel .engine-note {
   margin: 0;
-  height: 2.9em; /* dos líneas siempre: un aviso largo no mueve nada */
+  height: auto;
+  min-height: 2.9em; /* dos líneas: un aviso largo no mueve nada */
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--map-line) 35%, transparent);
+}
+
+.vs-panel .engine-note.empty {
+  background: transparent;
+}
+
+/* Veredictos compactos, para que quepan dos y la sugerencia. */
+.vs-messages .move-verdict {
+  padding: 4px 8px;
   font-size: 14px;
 }
 
-/* Caja de las jugadas: lista arriba, botones de navegación abajo. */
+.vs-messages .move-verdict .review-symbol {
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.vs-messages .live-analysis {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* Caja de las jugadas: apertura detectada, lista y botones de navegación. */
 .vs-moves {
   display: flex;
   flex-direction: column;
@@ -1351,6 +1429,16 @@ kbd {
   padding: 8px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--map-line) 18%, transparent);
+}
+
+.vs-moves .opening-info {
+  padding: 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--map-line);
+}
+
+.vs-moves .move-list {
+  height: 220px;
 }
 
 .vs-moves .move-list .hint {
@@ -1374,41 +1462,39 @@ kbd {
   font-size: 22px;
 }
 
+/* Acciones: botones grandes en una fila (si no caben, en dos). */
 .vs-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .vs-footer .btn {
-  padding: 8px 10px;
+  flex: 1 1 auto;
+  padding: 10px 8px;
+  font-size: 14px;
 }
 
 @media (min-width: 901px) {
-  /* Nunca más alto que el tablero: lo que sobra o falta lo absorbe la lista de jugadas. */
+  /* Tan alto como tablero y tiras: lo que sobra o falta lo absorbe la lista. (El
+     tamaño del tablero y el ancho del panel, en «Pantallas con tablero», al final.) */
   .vs-panel {
-    height: var(--board-size);
+    height: calc(var(--board-size) + 2 * (var(--strip) + var(--strip-gap)));
     box-sizing: border-box;
-    /* Normalmente la única barra es la de la lista de jugadas. Pero si el tablero es
-       bajo (ventana poco alta, cabecera de apertura…) y ni con la lista al mínimo cabe
-       todo, el panel se desplaza en vez de montar unas cosas encima de otras. */
+    /* Solo si la ventana es muy baja y ni con la lista al mínimo cabe todo: mejor
+       desplazar el panel que montar unas cosas encima de otras. */
     overflow-y: auto;
   }
 
-  /* Todo lo demás tiene altura fija; la caja de jugadas se queda con lo que sobre
-     (con un mínimo, ver .vs-moves). */
   .vs-header,
-  .analysis-slot,
+  .vs-messages,
   .vs-footer {
     flex-shrink: 0;
   }
 
-  /* Puede encoger, pero no por debajo de lo que ocupan sus partes fijas (aviso «En
-     gris…», botones ◀ ▶) más un par de filas de jugadas. Con min-height 0, esas partes
-     se salían de la caja y quedaban encima de los veredictos. */
+  /* Puede encoger, pero no por debajo de sus partes fijas (apertura, «En gris…»,
+     botones ◀ ▶) más un par de filas de jugadas. */
   .vs-moves {
     flex: 1 1 0;
-    min-height: 170px;
+    min-height: 190px;
   }
 
   .vs-moves .move-list {
@@ -1417,8 +1503,31 @@ kbd {
     min-height: 0;
   }
 
+  .vs-moves .opening-info,
   .vs-moves .controls {
     flex-shrink: 0;
+  }
+}
+
+/* Ventana poco alta: tiras, huecos y mensajes más compactos. */
+@media (min-width: 901px) and (max-height: 760px) {
+  .vs-layout {
+    --strip: 32px;
+    --strip-gap: 6px;
+  }
+
+  .vs-panel {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .vs-messages.with-analysis {
+    height: 150px;
+  }
+
+  .vs-moves .controls .btn {
+    height: 34px;
+    font-size: 18px;
   }
 }
 
@@ -1570,12 +1679,14 @@ kbd {
   --board-size: min(92vw, 640px, max(260px, calc(100svh - 200px)));
 }
 
+/* Partida contra Stockfish dentro de una apertura: encima hay más cosas (enlace,
+   título, subtítulo), unos 30px más que en «Jugar contra Stockfish». */
 .opening-page .vs-layout {
-  --board-size: min(92vw, 640px, max(260px, calc(100svh - 200px)));
+  --board-size: min(92vw, 640px, max(260px, calc(100svh - 270px)));
 }
 
 .opening-page .vs-layout:has(.eval-bar) {
-  --board-size: min(calc(92vw - 38px), 640px, max(260px, calc(100svh - 200px)));
+  --board-size: min(calc(92vw - 38px), 640px, max(260px, calc(100svh - 270px)));
 }
 
 .opening-page .board:not(.mini) {
@@ -1592,34 +1703,6 @@ kbd {
 
 .opening-page .page-header .alias {
   margin: 0;
-}
-
-/* Resumen: una línea (con «…») y «Leer más» al lado para desplegarlo. */
-.collapsible-wrap {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.collapsible {
-  margin: 0;
-  min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-  overflow: hidden;
-}
-
-.collapsible.open {
-  display: block;
-}
-
-.collapsible-toggle {
-  flex-shrink: 0;
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* --- Móvil --- */
@@ -1651,4 +1734,112 @@ kbd {
   .truncate {
     white-space: normal;
   }
+}
+
+/* --- Pantallas con tablero (escritorio): fijas, sin desplazamiento ---
+   La página mide exactamente lo que la ventana. Debajo de la cabecera, la zona del
+   tablero (.play-layout) se queda con todo el espacio libre y es un «contenedor»
+   (container-type: size): así 100cqh y 100cqw son su alto y su ancho, y el tablero
+   mide lo más grande que quepa a lo alto y, a lo ancho, junto al panel. Sin cuentas de
+   «la cabecera mide unos 200px»: si la cabecera cambia, el tablero se adapta solo.
+   (Las unidades cq de --board-size se resuelven donde se usa la variable: en el tablero,
+   la barra y el panel, que están dentro del contenedor.) */
+@media (min-width: 901px) {
+  #root:has(.board-screen) {
+    height: 100svh;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+
+  /* En las aperturas, algo más de aire bajo el tablero (que no quede pegado al borde). */
+  #root:has(.opening-page.board-screen) {
+    padding-bottom: 36px;
+  }
+
+  .board-screen {
+    flex: 1;
+    min-height: 0;
+    max-width: 1500px;
+    gap: 12px;
+  }
+
+  .board-screen > .play-layout {
+    flex: 1;
+    min-height: 0;
+    container-type: size;
+    /* El panel crece con la ventana: entre 320 y 440px. */
+    --panel-w: clamp(320px, 26vw, 440px);
+    --board-size: min(900px, 100cqh, 100cqw - var(--panel-w) - 24px);
+  }
+
+  /* Partida local: bajo el tablero va «Juegan las blancas» (unos 40px). (Contra
+     Stockfish también está, pero oculto: ver .vs-board-area .status.) */
+  .board-screen > .play-layout:not(.vs-layout):has(.play-board > .status) {
+    --board-size: min(900px, 100cqh - 40px, 100cqw - var(--panel-w) - 24px);
+  }
+
+  /* Contra Stockfish: encima y debajo, las tiras; al lado, la barra (38px). */
+  .board-screen > .vs-layout,
+  .board-screen > .vs-layout:has(.eval-bar) {
+    --board-size: min(
+      900px,
+      100cqh - 2 * (var(--strip) + var(--strip-gap)),
+      100cqw - var(--panel-w) - 24px - 38px
+    );
+  }
+
+  .board-screen .board:not(.mini) {
+    width: var(--board-size);
+  }
+
+  .board-screen .play-panel {
+    width: var(--panel-w);
+    height: var(--board-size);
+    box-sizing: border-box;
+  }
+
+  .board-screen .vs-panel {
+    height: calc(var(--board-size) + 2 * (var(--strip) + var(--strip-gap)));
+  }
+
+  /* Partida local: la lista de jugadas se queda con el alto que sobre en el panel. */
+  .board-screen .play-panel > .move-list {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 72px;
+  }
+
+  .board-screen .play-panel > * {
+    flex-shrink: 0;
+  }
+
+  .board-screen .play-panel .move-list .hint {
+    margin: 0;
+  }
+}
+
+/* --- Botón ⓘ con la descripción de la apertura --- */
+.info-button {
+  align-self: center;
+  font-size: 24px;
+}
+
+.info-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  max-height: 70svh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: none;
+  border-radius: 12px;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-strong);
+  line-height: 1.5;
+}
+
+.info-popover p {
+  margin: 0;
 }

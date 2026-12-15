@@ -31,7 +31,7 @@ export function StockfishPage() {
   const [setup, setSetup] = useState<Setup | null>(null)
 
   return (
-    <main className="page play-page">
+    <main className={`page play-page${setup === null ? '' : ' board-screen'}`}>
       <header className="page-header">
         <Link to="/" className="back-link">
           ← Menú
@@ -71,26 +71,6 @@ export function StockfishPage() {
           }
         />
       )}
-
-      <p className="credits">
-        Motor:{' '}
-        <a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noreferrer">
-          Stockfish
-        </a>{' '}
-        (versión WebAssembly de{' '}
-        <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">
-          stockfish.js
-        </a>
-        ), con licencia{' '}
-        <a
-          href={`${import.meta.env.BASE_URL}stockfish/Copying.txt`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          GPL v3
-        </a>
-        . Se ejecuta en tu dispositivo.
-      </p>
     </main>
   )
 }

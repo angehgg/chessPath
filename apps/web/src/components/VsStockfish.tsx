@@ -35,6 +35,7 @@ import { Icon } from './Icon'
 import { OptionsDialog } from './OptionsDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { OpeningInfo } from './OpeningInfo'
+import { pieceImage } from './pieceImages'
 import { useKeyboardNavigation } from './useKeyboardNavigation'
 
 /**
@@ -341,6 +342,20 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   else if (!over && !atEnd && (position.turn === engineColor || !settings.allowTakeback))
     note = 'Estás viendo una jugada anterior. Ve al final para seguir.'
 
+  // Las tiras de los jugadores. El tablero empieza girado si juegas con negras, así
+  // que normalmente el rival va arriba; si lo giras, se cambian de sitio.
+  const opponentOnTop = flipped === (setup.human === 'b')
+  const opponentStrip: PlayerStripProps = {
+    image: setup.image,
+    name: setup.label,
+    meta: `Stockfish · ${setup.elo === null ? 'sin límite' : `${setup.elo} Elo`}`,
+  }
+  const humanStrip: PlayerStripProps = {
+    image: pieceImage({ color: setup.human, type: 'k' }),
+    name: 'Tú',
+    meta: setup.human === 'w' ? 'blancas' : 'negras',
+  }
+
   function finishAndReview() {
     if (!window.confirm('¿Terminar la partida y analizarla?')) return
     setStoppedHistory(game.history)
@@ -372,40 +387,112 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
         />
       )}
 
-      <div className="board-with-bar">
+      {/* Tablero entre dos tiras con los jugadores (como en chess.com): arriba el
+          bando de arriba del tablero y abajo el de abajo; al girarlo, se cambian. */}
+      <div className="vs-board-area">
+        <PlayerStrip className="strip-top" {...(opponentOnTop ? opponentStrip : humanStrip)} />
         {settings.evalBar && <EvalBar score={barScore} flipped={flipped} text={barText} />}
         <div className="play-board">
           <GameBoard store={store} canMove={canMove} marker={marker} arrows={arrows} />
         </div>
+        <PlayerStrip className="strip-bottom" {...(opponentOnTop ? humanStrip : opponentStrip)} />
       </div>
 
       <aside className="detail play-panel vs-panel">
-        {/* Cabecera: el rival (miniatura, nivel, Elo), el engranaje y el aviso de estado. */}
+        {/* Cabecera: título, de dónde sale la partida y los botones de icono. */}
         <header className="vs-header">
-          <div className="opponent">
-            <img className="opponent-image" src={setup.image} alt="" />
-            <div className="opponent-info">
-              <p className="opponent-name">
-                <span>{setup.label}</span>
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setOptionsOpen(true)}
-                  aria-label="Opciones de la partida"
-                  title="Opciones de la partida"
-                >
-                  <Icon name="gear" />
-                </button>
-              </p>
-              <p className="opponent-meta">
-                Stockfish · {setup.elo === null ? 'sin límite' : `${setup.elo} Elo`}
-              </p>
-              <p className="opponent-meta">
-                Juegas con {setup.human === 'w' ? 'blancas' : 'negras'}
-              </p>
-              {subtitle && <p className="opponent-meta">{subtitle}</p>}
-            </div>
+          <div className="vs-title-row">
+            <h2 className="vs-title">Juega vs. Stockfish</h2>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={flip}
+              aria-label="Girar tablero"
+              title="Girar tablero"
+            >
+              <Icon name="flip" />
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setOptionsOpen(true)}
+              aria-label="Opciones de la partida"
+              title="Opciones de la partida"
+            >
+              <Icon name="gear" />
+            </button>
           </div>
+          {subtitle && <p className="vs-subtitle">{subtitle}</p>}
+        </header>
+
+        {/* Mensajes, de ALTURA FIJA: el aviso de estado y el análisis (sugerencia y
+            veredictos). Así el panel no cambia de tamaño cuando aparecen o se van. */}
+        <div
+          className={`vs-messages${settings.liveReview || settings.showBest || ended ? ' with-analysis' : ''}`}
+        >
+          <p
+            className={`engine-note${engineError || engine.status === 'error' ? ' error' : ''}${note === null ? ' empty' : ''}`}
+            role="status"
+          >
+            {note ?? '\u00a0'}
+          </p>
+          {/* «Mostrar mejores jugadas»: evaluación y mejor jugada del tablero. */}
+          {settings.showBest && !over && (
+            <p className="live-analysis">
+              {currentEval?.score ? (
+                <>
+                  <strong className="live-score">
+                    {formatScore(whiteScore(currentEval.score, position.turn))}
+                  </strong>
+                  {suggestionSan && (
+                    <>
+                      {' '}
+                      · Mejor: <strong>{suggestionSan}</strong> (flecha azul)
+                    </>
+                  )}
+                </>
+              ) : (
+                <span className="hint">
+                  {engineTurn ? 'En pausa: juega Stockfish.' : 'Buscando la mejor jugada…'}
+                </span>
+              )}
+            </p>
+          )}
+
+          {/* «Verificar jugadas»: la jugada vista aún no tiene veredicto. */}
+          {settings.liveReview &&
+            !verdictPending &&
+            !shownMove &&
+            shownEntry &&
+            game.cursor > bookPlies && (
+              <p className="hint live-analysis">
+                Comprobando <strong>{shownEntry.san}</strong>…
+              </p>
+            )}
+
+          {/* Revisión: qué tal fue la jugada que se está viendo... */}
+          {shownMove && shownEntry && (
+            <MoveVerdict
+              review={shownMove}
+              san={shownEntry.san}
+              who={shownMove.color === setup.human ? 'tuya' : 'Stockfish'}
+              arrow={bestMove !== null}
+            />
+          )}
+          {/* ...y tu última jugada, si el tablero ya muestra la respuesta de Stockfish. */}
+          {yourMove && (
+            <MoveVerdict
+              review={yourMove}
+              san={game.history[yourIndex]!.san}
+              who="tu jugada anterior"
+              onShow={ended ? () => goTo(yourIndex + 1) : undefined}
+            />
+          )}
+        </div>
+
+        {/* Las jugadas: la apertura detectada, la lista (ocupa el espacio que sobre) y
+            la navegación debajo. */}
+        <section className="vs-moves" aria-label="Jugadas">
           <OpeningInfo
             opening={opening}
             history={game.history}
@@ -413,16 +500,6 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
             deviation={deviation}
             evals={cache}
           />
-          <p
-            className={`engine-note${engineError || engine.status === 'error' ? ' error' : ''}`}
-            role="status"
-          >
-            {note ?? ' '}
-          </p>
-        </header>
-
-        {/* Las jugadas: lista (ocupa el espacio que sobre) y navegación debajo. */}
-        <section className="vs-moves" aria-label="Jugadas">
           <MoveList
             store={store}
             bookPlies={bookPlies}
@@ -437,89 +514,38 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
           <NavControls store={store} />
         </section>
 
-        {/* Hueco de ALTURA FIJA para el análisis (sugerencia y veredictos): así el
-            panel no cambia de tamaño cuando aparecen o desaparecen. */}
-        {(settings.liveReview || settings.showBest || ended) && (
-          <div className="analysis-slot">
-            {/* «Mostrar mejores jugadas»: evaluación y mejor jugada del tablero. */}
-            {settings.showBest && !over && (
-              <p className="live-analysis">
-                {currentEval?.score ? (
-                  <>
-                    <strong className="live-score">
-                      {formatScore(whiteScore(currentEval.score, position.turn))}
-                    </strong>
-                    {suggestionSan && (
-                      <>
-                        {' '}
-                        · Mejor: <strong>{suggestionSan}</strong> (flecha azul)
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <span className="hint">
-                    {engineTurn ? 'En pausa: juega Stockfish.' : 'Buscando la mejor jugada…'}
-                  </span>
-                )}
-              </p>
-            )}
-
-            {/* «Verificar jugadas»: la jugada vista aún no tiene veredicto. */}
-            {settings.liveReview &&
-              !verdictPending &&
-              !shownMove &&
-              shownEntry &&
-              game.cursor > bookPlies && (
-                <p className="hint live-analysis">
-                  Comprobando <strong>{shownEntry.san}</strong>…
-                </p>
-              )}
-
-            {/* Revisión: qué tal fue la jugada que se está viendo... */}
-            {shownMove && shownEntry && (
-              <MoveVerdict
-                review={shownMove}
-                san={shownEntry.san}
-                who={shownMove.color === setup.human ? 'tuya' : 'Stockfish'}
-                arrow={bestMove !== null}
-              />
-            )}
-            {/* ...y tu última jugada, si el tablero ya muestra la respuesta de Stockfish. */}
-            {yourMove && (
-              <MoveVerdict
-                review={yourMove}
-                san={game.history[yourIndex]!.san}
-                who="tu jugada anterior"
-                onShow={ended ? () => goTo(yourIndex + 1) : undefined}
-              />
-            )}
-          </div>
-        )}
-
-        {/* Acciones de la partida. */}
-        <footer className="vs-footer">
-          <div className="play-actions">
-            {ended ? (
-              <button type="button" className="btn" onClick={() => setClosedSummary(null)}>
-                Ver resumen
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn"
-                onClick={finishAndReview}
-                disabled={game.history.length <= bookPlies}
-              >
-                Terminar y analizar
-              </button>
-            )}
-            <button type="button" className="btn" onClick={flip}>
-              Girar tablero
+        {/* Acciones de la partida, en una fila. */}
+        <footer className="vs-footer play-actions">
+          {ended ? (
+            <button type="button" className="btn" onClick={() => setClosedSummary(null)}>
+              Ver resumen
             </button>
-          </div>
-          <div className="play-actions">{actions}</div>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={finishAndReview}
+              disabled={game.history.length <= bookPlies}
+            >
+              Terminar y analizar
+            </button>
+          )}
+          {actions}
         </footer>
       </aside>
+    </div>
+  )
+}
+
+type PlayerStripProps = { image: string; name: string; meta: string }
+
+/** Tira de un jugador encima o debajo del tablero: miniatura, nombre y un dato. */
+function PlayerStrip({ image, name, meta, className }: PlayerStripProps & { className: string }) {
+  return (
+    <div className={`player-strip ${className}`}>
+      <img className="player-strip-image" src={image} alt="" />
+      <span className="player-strip-name">{name}</span>
+      <span className="player-strip-meta">{meta}</span>
     </div>
   )
 }

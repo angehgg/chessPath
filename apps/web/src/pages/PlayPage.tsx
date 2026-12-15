@@ -28,7 +28,7 @@ export function PlayPage() {
   }
 
   return (
-    <main className="page play-page">
+    <main className="page play-page board-screen">
       <header className="page-header">
         <Link to="/" className="back-link">
           ← Menú

@@ -17,7 +17,7 @@
 import { currentPosition, findKing, getRules, lastEntry, type Square } from '@chesspath/engine'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { type Arrow, Board } from '../components/Board'
-import { Collapsible } from '../components/Collapsible'
+import { InfoButton } from '../components/InfoButton'
 import { EndOfLineDialog } from '../components/EndOfLineDialog'
 import { MoveList, NavControls } from '../components/GamePanel'
 import { Link } from '../components/Link'
@@ -91,26 +91,21 @@ function OpeningView({ tree }: { tree: OpeningTree }) {
   }
 
   return (
-    <main className="page opening-page">
+    <main className="page opening-page board-screen">
       <nav>
         <Link to={category.path} className="back-link">
           ← {category.title}
         </Link>
       </nav>
       <header className="page-header">
-        {/* Cabecera compacta: nombre y alias en una línea y el resumen recortado, para
-            que el tablero quepa entero en la pantalla (ver .opening-page en pages.css). */}
+        {/* Cabecera de una sola línea: nombre, alias y el botón ⓘ con la descripción.
+            Cuanto menos ocupe, más grande puede ser el tablero (ver «Pantallas con
+            tablero» en pages.css). */}
         <div className="title-row">
           <h1>{data.name}</h1>
           {data.alias && <p className="alias">{data.alias}</p>}
+          <InfoButton text={data.summary} label="Descripción de la apertura" />
         </div>
-        {vs === null ? (
-          <Collapsible text={data.summary} className="summary" />
-        ) : (
-          <p className="summary">
-            Partida contra Stockfish desde <strong>{startLabel(vs.node)}</strong>.
-          </p>
-        )}
       </header>
 
       {/* Solo uno de los dos está montado: así cada uno tiene su teclado (← →). */}
