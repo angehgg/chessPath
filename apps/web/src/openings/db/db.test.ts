@@ -1,5 +1,5 @@
 // Tests de la base de aperturas: formato, build y detección.
-// Usan los datos REALES de la fase 1 (data/openings/*.tsv), construidos en memoria
+// Usan los datos REALES (data/openings/*.tsv, la base completa de lichess), construidos en memoria
 // con el mismo código que el script de build.
 
 import {
@@ -130,7 +130,7 @@ describe('build', () => {
     const { provider: p } = providerFrom(lines) // lanza si alguna línea es ilegal
     const { positions } = parsePgn('1. e4 e5 2. Nf3 Nc6 3. Bb5')
     expect(p.nameAt(hashPosition(positions.at(-1)!))?.eco).toBe('C60')
-  })
+  }, 120_000) // ~3.900 líneas validadas jugada a jugada: tarda bastante más de 5 s
 
   it('dos nombres para la misma posición: gana la línea más corta y se avisa', () => {
     const { db, provider: p } = providerFrom([
