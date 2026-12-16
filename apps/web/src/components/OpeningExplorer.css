@@ -64,11 +64,15 @@
   border-top: 1px solid var(--map-line);
 }
 
-/* Móvil: la leyenda en una sola fila que se desliza de lado, para dejarle sitio al árbol. */
-@media (max-width: 600px) {
+/* Móvil: sin título ni leyenda, todo el sitio para el árbol (se cierra tocando fuera
+   o con el botón «Árbol»; los colores de las variantes están en la hoja «Variantes»). */
+@media (max-width: 640px) {
+  .explorer-header,
   .explorer-legend {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
+    display: none;
+  }
+
+  .explorer .tree-viewport {
+    border-top: none;
   }
 }

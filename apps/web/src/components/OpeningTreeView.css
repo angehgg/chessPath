@@ -228,25 +228,11 @@
   opacity: 1;
 }
 
-/* Móvil: controles de zoom más pequeños, para que tapen menos árbol. */
-@media (max-width: 600px) {
+/* Pantallas táctiles (y el móvil): sin botones de zoom. Se acerca y se aleja con dos
+   dedos y se mueve arrastrando; los botones solo tapaban árbol. */
+@media (max-width: 640px), (pointer: coarse) {
   .tree-tools {
-    right: 8px;
-    bottom: 8px;
-    gap: 4px;
-    padding: 4px;
-  }
-
-  .tree-tools .btn {
-    min-width: 32px;
-    height: 32px;
-    padding: 0 8px;
-    font-size: 13px;
-  }
-
-  .tree-zoom {
-    min-width: 38px;
-    font-size: 12px;
+    display: none;
   }
 }
 

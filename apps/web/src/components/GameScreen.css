@@ -1,0 +1,442 @@
+/* La pantalla con tablero en el MÓVIL (GameScreen.tsx). Ocupa toda la ventana, sin
+   desplazarse: todo en una columna (barra superior, tablero a todo el ancho,
+   jugadas y acciones). En el escritorio se usa la distribución de siempre (pages.css). */
+
+.gs-screen {
+  /* Alto de las tiras de jugador y lo que ocupa todo menos el tablero y los mensajes:
+     barra superior 52 + tiras 2×34 + jugadas 46 + acciones 60, y un poco de aire. */
+  --strip: 30px;
+  --board-size: min(100vw, max(240px, calc(100dvh - 236px)));
+
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overscroll-behavior: none;
+}
+
+.gs-screen:has(.eval-bar) {
+  --board-size: min(100vw, max(240px, calc(100dvh - 260px)));
+}
+
+/* En el móvil, el panel y la zona del tablero no son cajas: sus piezas van sueltas en
+   la columna, en este orden. */
+.gs-side {
+  display: contents;
+}
+
+.gs-topbar {
+  order: 0;
+}
+
+.gs-screen > .eval-bar {
+  order: 1;
+}
+
+.gs-play {
+  order: 3;
+  /* Se queda con el alto que sobre, con el tablero y sus tiras centrados en él. */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.gs-moves,
+.gs-movelist {
+  order: 4;
+}
+
+.gs-actions {
+  order: 5;
+}
+
+/* --- Barra superior --- */
+.gs-topbar {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 6px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--map-line);
+}
+
+.gs-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 24px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+/* Volver: en el móvil, solo la flecha (el texto lo leen los lectores de pantalla). */
+.gs-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--text-h);
+  font-size: 24px;
+  text-decoration: none;
+}
+
+.gs-back-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.gs-back:active,
+.gs-icon-button:active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.gs-title {
+  min-width: 0;
+  text-align: center;
+}
+
+.gs-title h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gs-title p {
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gs-topbar-right {
+  display: flex;
+  min-width: 44px;
+  justify-content: flex-end;
+}
+
+/* El ⓘ de la apertura, del mismo tamaño que los demás botones. */
+.gs-topbar-right .icon-button {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+}
+
+/* --- Barra de evaluación tumbada --- */
+.eval-bar.horizontal {
+  flex-direction: row;
+  width: auto;
+  height: 18px;
+  margin: 6px 8px 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.eval-bar.horizontal .eval-bar-white {
+  transition: width 0.4s ease;
+}
+
+.eval-bar.horizontal .eval-bar-label {
+  top: 50%;
+  bottom: auto;
+  left: 6px;
+  right: auto;
+  transform: translateY(-50%);
+}
+
+/* La cifra, en el lado del que va ganando. */
+.eval-bar.horizontal .eval-bar-label:not(.on-white) {
+  left: auto;
+  right: 6px;
+}
+
+/* --- Tablero, a todo el ancho y sin bordes redondeados --- */
+.gs-board {
+  display: flex;
+  justify-content: center;
+}
+
+.gs-screen .board:not(.mini) {
+  width: var(--board-size);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.gs-screen .explorer {
+  border-radius: 0;
+}
+
+.gs-screen .player-strip {
+  height: var(--strip);
+  padding: 2px 10px;
+  gap: 8px;
+}
+
+.gs-screen .player-strip-name {
+  font-size: 14px;
+}
+
+.gs-screen .player-strip-meta {
+  font-size: 12px;
+}
+
+/* --- Jugadas en una fila --- */
+.gs-moves {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  border-top: 1px solid var(--map-line);
+}
+
+.gs-moves-arrow {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.gs-moves-arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.gs-moves ol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gs-moves li {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.gs-move-number {
+  padding-left: 6px;
+  font-size: 14px;
+  opacity: 0.6;
+}
+
+.gs-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  font: 600 15px var(--sans);
+  cursor: pointer;
+}
+
+.gs-move.current {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.gs-move.book {
+  opacity: 0.55;
+}
+
+.gs-move.wrong {
+  color: #dc2626;
+}
+
+.gs-move-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.gs-moves-empty {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0.75;
+}
+
+/* --- Acciones, abajo --- */
+.gs-actions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--map-line);
+}
+
+.gs-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 2px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-h);
+  font: 600 12px var(--sans);
+  cursor: pointer;
+}
+
+.gs-action .icon {
+  font-size: 24px;
+}
+
+.gs-action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.gs-action.active {
+  color: var(--accent);
+}
+
+.gs-action:not(:disabled):active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* --- Hoja que sube desde abajo --- */
+.gs-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 18px 18px 0 0;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-strong);
+  animation: gs-sheet-in 0.2s ease-out;
+}
+
+.gs-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+@keyframes gs-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-sheet {
+    animation: none;
+  }
+}
+
+.gs-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.gs-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gs-sheet-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-h);
+}
+
+/* Fila con un texto y un control (p. ej. el interruptor de Stockfish). */
+.gs-sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.gs-sheet-row small {
+  display: block;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.gs-sheet-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gs-sheet-buttons .btn {
+  width: 100%;
+  font-size: 16px;
+}
+
+.gs-sheet .practice-settings {
+  padding: 0;
+  border: none;
+}
+
+/* «Juegan las blancas» de GameBoard sobra junto al tablero (ya lo dice el bocadillo):
+   oculto a la vista, pero los lectores de pantalla lo leen. */
+.gs-board .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+

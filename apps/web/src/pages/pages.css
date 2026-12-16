@@ -127,13 +127,23 @@
 }
 
 @media (max-width: 640px) {
+  /* Tarjetas compactas: miniatura pequeña al lado del texto, no un tablero a lo ancho. */
   .opening-card {
-    flex-direction: column;
-    align-items: stretch;
+    gap: 14px;
+    padding: 12px;
+    align-items: flex-start;
   }
 
   .opening-card .board.mini {
-    width: 100%;
+    width: 88px;
+  }
+
+  .opening-card h2 {
+    font-size: 19px;
+  }
+
+  .opening-card .meta {
+    margin-top: 4px;
   }
 
   .detail {
@@ -467,7 +477,59 @@ kbd {
   background: var(--bg);
 }
 
-/* --- Menú: secciones «Jugar» y «Aperturas» --- */
+/* --- Menú: presentación --- */
+.menu-hero {
+  padding: 8px 0 4px;
+}
+
+.menu-hero h1 {
+  margin: 0;
+  font-size: clamp(36px, 6vw, 52px);
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+
+.menu-hero-tagline {
+  margin: 4px 0 0;
+  font-size: clamp(18px, 2.4vw, 22px);
+  color: var(--text-h);
+}
+
+.menu-hero-text {
+  margin: 8px 0 0;
+  max-width: 60ch;
+}
+
+/* --- Menú: tarjetas --- */
+.opening-card .count {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  vertical-align: middle;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.name-chips {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.name-chips li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text-h);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* --- Menú: secciones «Aprender» y «Jugar» --- */
 .menu-section {
   display: flex;
   flex-direction: column;
@@ -790,6 +852,18 @@ kbd {
 .end-dialog h2 {
   margin: 0;
   color: var(--text-h);
+}
+
+/* Cabecera de una ventana: el título y, a la derecha, la ✕ para cerrar. */
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dialog-header .icon-button {
+  margin: -6px -6px -6px 0;
 }
 
 .end-dialog h3 {
@@ -1981,4 +2055,118 @@ kbd {
   font-size: 14px;
   font-weight: 700;
   color: var(--text-h);
+}
+
+/* ================================================================================
+   Pantallas con tablero en el ESCRITORIO, con los colores y las formas de la versión
+   móvil (GameScreen.css): botones planos con icono, mensajes en un «bocadillo» y la
+   jugada actual resaltada con un tinte y una línea, no en bloque. Solo cambia el
+   aspecto: nada cambia de sitio.
+   ================================================================================ */
+
+/* Texto con icono dentro de un botón. */
+.btn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-label .icon {
+  font-size: 1.2em;
+}
+
+@media (min-width: 641px) {
+  /* Botones del panel: planos, sin borde, como la barra de acciones del móvil. */
+  .play-panel .btn:not(.btn-primary):not(.choice) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    font-weight: 600;
+  }
+
+  .play-panel .btn:not(.btn-primary):not(.choice):not(:disabled):hover {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .play-panel .btn-primary {
+    font-weight: 600;
+  }
+
+  /* Encendido (pistas visibles, reproducción): en el color de acento. */
+  .play-panel .btn.active,
+  .play-panel .replay-button {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  /* Los botones de icono de la cabecera, del tamaño de los del móvil. */
+  .vs-panel .icon-button {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    color: var(--text-h);
+  }
+
+  /* Mensajes: un bocadillo sobre el fondo de la página. */
+  .practice-panel > .status,
+  .vs-panel .engine-note:not(.empty) {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--text-h);
+    font-size: 15px;
+  }
+
+  .play-panel .move-verdict {
+    border-radius: 10px;
+    background: var(--bg);
+  }
+
+  .play-panel .wrong-move {
+    border-width: 1px;
+    border-radius: 14px;
+  }
+
+  /* Jugadas: letra normal (no monoespaciada), filas alternas apenas marcadas y la
+     actual con un tinte y una línea debajo, como en la fila de jugadas del móvil. */
+  .play-panel .move-list li:nth-child(odd) {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+
+  .play-panel .move-number {
+    font-family: var(--sans);
+    opacity: 0.6;
+  }
+
+  .play-panel .move-cell {
+    font: 600 15px var(--sans);
+  }
+
+  .play-panel .move-cell.current {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text-h);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .play-panel .move-cell.wrong,
+  .play-panel .move-cell.wrong.current {
+    background: color-mix(in srgb, #dc2626 14%, transparent);
+    color: #dc2626;
+    box-shadow: inset 0 -2px 0 #dc2626;
+  }
+
+  /* Navegación entre jugadas: flechas planas, como las de la fila del móvil. */
+  .play-panel .controls .btn:not(.btn-primary) {
+    background: transparent;
+  }
+
+  .play-panel .controls .btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  /* El tablero y la barra, con las esquinas del panel. */
+  .play-layout .board:not(.mini),
+  .play-layout .explorer {
+    border-radius: 8px;
+  }
 }

@@ -34,10 +34,18 @@ import { EvalBar } from './EvalBar'
 import { GameBoard } from './GameBoard'
 import { MoveList, NavControls } from './GamePanel'
 import { Icon } from './Icon'
-import { OptionsDialog } from './OptionsDialog'
+import {
+  ActionBar,
+  type ScreenNav,
+  TopBar,
+  MoveStrip,
+  Sheet,
+} from './GameScreen'
+import { OptionsDialog, OptionsList } from './OptionsDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { OpeningInfo } from './OpeningInfo'
 import { pieceImage } from './pieceImages'
+import { useIsMobile } from './useIsMobile'
 import { useKeyboardNavigation } from './useKeyboardNavigation'
 
 /**
@@ -124,9 +132,22 @@ type VsGameProps = {
   subtitle?: string
   /** Botones propios de cada pantalla (nueva partida, volver al árbol...). */
   actions: ReactNode
+  /**
+   * Barra superior en el móvil: a dónde vuelve y el título. En el móvil la pantalla
+   * es otra (GameScreen.tsx) y la página no pinta su cabecera.
+   */
+  nav: ScreenNav
 }
 
-export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions }: VsGameProps) {
+export function VsGame({
+  store,
+  engine,
+  setup,
+  bookPlies = 0,
+  subtitle,
+  actions,
+  nav,
+}: VsGameProps) {
   const game = useGame(store, (s) => s.game)
   const flip = useGame(store, (s) => s.flip)
   const flipped = useGame(store, (s) => s.flipped)
@@ -134,6 +155,9 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   const [engineError, setEngineError] = useState(false)
   const [settings, updateSetting] = useVsSettings()
   const [optionsOpen, setOptionsOpen] = useState(false)
+  // Móvil: hoja «Opciones» con lo que no cabe (interruptor, opciones y acciones).
+  const mobile = useIsMobile()
+  const [sheetOpen, setSheetOpen] = useState(false)
   // Interruptor «Stockfish»: apagado, el motor no juega y mueves tú las dos piezas
   // (para probar otra jugada del rival). Al encenderlo, si le toca, vuelve a jugar.
   const [engineOn, setEngineOn] = useState(true)
@@ -411,8 +435,8 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
     goTo(Math.min(bookPlies + 1, game.history.length))
   }
 
-  return (
-    <div className="play-layout vs-layout">
+  const dialogs = (
+    <>
       {optionsOpen && (
         <OptionsDialog
           settings={settings}
@@ -430,180 +454,261 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
           onClose={() => setClosedSummary(game.history)}
         />
       )}
+    </>
+  )
 
-      {/* Tablero entre dos tiras con los jugadores (como en chess.com): arriba el
-          bando de arriba del tablero y abajo el de abajo; al girarlo, se cambian. */}
-      <div className="vs-board-area">
-        <PlayerStrip className="strip-top" {...(opponentOnTop ? opponentStrip : humanStrip)} />
-        {settings.evalBar && <EvalBar score={barScore} flipped={flipped} text={barText} />}
-        <div className="play-board">
-          <GameBoard store={store} canMove={canMove} marker={marker} arrows={arrows} />
+  // Interruptor: un checkbox con aspecto de interruptor (`role="switch"` hace que los
+  // lectores de pantalla lo anuncien como tal).
+  const engineSwitch = local ? null : (
+    <label
+      className="switch"
+      title={engineOn ? 'Apagar Stockfish y mover sus piezas' : 'Encender Stockfish'}
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        checked={engineOn}
+        onChange={(e) => setEngineOn(e.target.checked)}
+        aria-label="Stockfish juega"
+      />
+      <span className="switch-track" aria-hidden="true" />
+    </label>
+  )
+
+  // Mensajes: el aviso de estado y el análisis (sugerencia y veredictos).
+  const messages = (
+    <>
+      <p
+        className={`engine-note${engineError || engine.status === 'error' ? ' error' : ''}${note === null ? ' empty' : ''}`}
+        role="status"
+      >
+        {note ?? '\u00a0'}
+      </p>
+      {/* «Mostrar mejores jugadas»: evaluación y mejor jugada del tablero. */}
+      {settings.showBest && !over && (
+        <p className="live-analysis">
+          {currentEval?.score ? (
+            <>
+              <strong className="live-score">
+                {formatScore(whiteScore(currentEval.score, position.turn))}
+              </strong>
+              {suggestionSan && (
+                <>
+                  {' '}
+                  · Mejor: <strong>{suggestionSan}</strong> (flecha azul)
+                </>
+              )}
+            </>
+          ) : (
+            <span className="hint">
+              {engineTurn ? 'En pausa: juega Stockfish.' : 'Buscando la mejor jugada…'}
+            </span>
+          )}
+        </p>
+      )}
+
+      {/* «Verificar jugadas»: la jugada vista aún no tiene veredicto. */}
+      {settings.liveReview &&
+        !verdictPending &&
+        !shownMove &&
+        shownEntry &&
+        game.cursor > bookPlies && (
+          <p className="hint live-analysis">
+            Comprobando <strong>{shownEntry.san}</strong>…
+          </p>
+        )}
+
+      {/* Revisión: qué tal fue la jugada que se está viendo... */}
+      {shownMove && shownEntry && (
+        <MoveVerdict
+          review={shownMove}
+          san={shownEntry.san}
+          who={
+            local
+              ? shownMove.color === 'w'
+                ? 'blancas'
+                : 'negras'
+              : shownMove.color === human
+                ? 'tuya'
+                : 'Stockfish'
+          }
+          arrow={bestMove !== null}
+        />
+      )}
+      {/* ...y tu última jugada, si el tablero ya muestra la respuesta de Stockfish. */}
+      {yourMove && (
+        <MoveVerdict
+          review={yourMove}
+          san={game.history[yourIndex]!.san}
+          who="tu jugada anterior"
+          onShow={ended ? () => goTo(yourIndex + 1) : undefined}
+        />
+      )}
+    </>
+  )
+
+  const emptyText = local
+    ? 'Empiezan las blancas. Arrastra una pieza o haz clic en ella y luego en su destino.'
+    : human === 'w'
+      ? 'Te toca: empiezas tú.'
+      : 'Stockfish juega con blancas y empieza.'
+
+  const topStrip = opponentOnTop ? opponentStrip : humanStrip
+  const bottomStrip = opponentOnTop ? humanStrip : opponentStrip
+  const board = <GameBoard store={store} canMove={canMove} marker={marker} arrows={arrows} />
+
+  // ESCRITORIO: tablero a la izquierda y el panel de la partida a la derecha.
+  if (!mobile)
+    return (
+      <div className="play-layout vs-layout">
+        {dialogs}
+
+        {/* Tablero entre dos tiras con los jugadores (como en chess.com): arriba el
+            bando de arriba del tablero y abajo el de abajo; al girarlo, se cambian. */}
+        <div className="vs-board-area">
+          <PlayerStrip className="strip-top" {...topStrip} />
+          {settings.evalBar && <EvalBar score={barScore} flipped={flipped} text={barText} />}
+          <div className="play-board">{board}</div>
+          <PlayerStrip className="strip-bottom" {...bottomStrip} />
         </div>
-        <PlayerStrip className="strip-bottom" {...(opponentOnTop ? humanStrip : opponentStrip)} />
+
+        <aside className="detail play-panel vs-panel">
+          {/* Cabecera: título, de dónde sale la partida y los botones de icono. */}
+          <header className="vs-header">
+            <div className="vs-title-row">
+              <h2 className="vs-title">{local ? 'Análisis' : 'Juega vs. Stockfish'}</h2>
+              {engineSwitch}
+              <button
+                type="button"
+                className="icon-button"
+                onClick={flip}
+                aria-label="Girar tablero"
+                title="Girar tablero"
+              >
+                <Icon name="flip" />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setOptionsOpen(true)}
+                aria-label="Opciones de la partida"
+                title="Opciones de la partida"
+              >
+                <Icon name="gear" />
+              </button>
+            </div>
+            {subtitle && <p className="vs-subtitle">{subtitle}</p>}
+          </header>
+
+          {/* Mensajes, de ALTURA FIJA: el aviso de estado y el análisis (sugerencia y
+              veredictos). Así el panel no cambia de tamaño cuando aparecen o se van. */}
+          <div
+            className={`vs-messages${settings.liveReview || settings.showBest || ended ? ' with-analysis' : ''}`}
+          >
+            {messages}
+          </div>
+
+          {/* Las jugadas: la apertura detectada, la lista (ocupa el espacio que sobre) y
+              la navegación debajo. */}
+          <section className="vs-moves" aria-label="Jugadas">
+            <OpeningInfo
+              opening={opening}
+              history={game.history}
+              cursor={game.cursor}
+              deviation={deviation}
+              evals={cache}
+            />
+            <MoveList
+              store={store}
+              bookPlies={bookPlies}
+              annotations={annotations}
+              emptyText={emptyText}
+            />
+            {bookPlies > 0 && <p className="hint book-hint">En gris, las jugadas de la variante.</p>}
+            <NavControls store={store} />
+          </section>
+
+          {/* Acciones de la partida, en una fila. */}
+          <footer className="vs-footer play-actions">
+            {ended ? (
+              <button type="button" className="btn" onClick={() => setClosedSummary(null)}>
+                Ver resumen
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={finishAndReview}
+                disabled={game.history.length <= bookPlies}
+              >
+                Terminar y analizar
+              </button>
+            )}
+            {actions}
+          </footer>
+        </aside>
+      </div>
+    )
+
+  // MÓVIL: la pantalla de las apps de ajedrez (GameScreen.tsx).
+  return (
+    <div className="gs-screen">
+      {dialogs}
+      <TopBar nav={nav} subtitle={subtitle} />
+      {settings.evalBar && <EvalBar score={barScore} flipped={false} text={barText} horizontal />}
+
+      {/* Tablero entre dos tiras con los jugadores: arriba el bando de arriba del
+          tablero y abajo el de abajo; al girarlo, se cambian. */}
+      <div className="gs-play">
+        <PlayerStrip className="strip-top" {...topStrip} />
+        <div className="gs-board">{board}</div>
+        <PlayerStrip className="strip-bottom" {...bottomStrip} />
       </div>
 
-      <aside className="detail play-panel vs-panel">
-        {/* Cabecera: título, de dónde sale la partida y los botones de icono. */}
-        <header className="vs-header">
-          <div className="vs-title-row">
-            <h2 className="vs-title">{local ? 'Análisis' : 'Juega vs. Stockfish'}</h2>
-            {/* Interruptor: un checkbox con aspecto de interruptor (`role="switch"`
-                hace que los lectores de pantalla lo anuncien como tal). */}
-            {!local && (
-              <label
-                className="switch"
-                title={engineOn ? 'Apagar Stockfish y mover sus piezas' : 'Encender Stockfish'}
-              >
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={engineOn}
-                  onChange={(e) => setEngineOn(e.target.checked)}
-                  aria-label="Stockfish juega"
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </label>
-            )}
-            <button
-              type="button"
-              className="icon-button"
-              onClick={flip}
-              aria-label="Girar tablero"
-              title="Girar tablero"
-            >
-              <Icon name="flip" />
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setOptionsOpen(true)}
-              aria-label="Opciones de la partida"
-              title="Opciones de la partida"
-            >
-              <Icon name="gear" />
-            </button>
-          </div>
-          {subtitle && <p className="vs-subtitle">{subtitle}</p>}
-        </header>
-
-        {/* Mensajes, de ALTURA FIJA: el aviso de estado y el análisis (sugerencia y
-            veredictos). Así el panel no cambia de tamaño cuando aparecen o se van. */}
-        <div
-          className={`vs-messages${settings.liveReview || settings.showBest || ended ? ' with-analysis' : ''}`}
-        >
-          <p
-            className={`engine-note${engineError || engine.status === 'error' ? ' error' : ''}${note === null ? ' empty' : ''}`}
-            role="status"
-          >
-            {note ?? '\u00a0'}
-          </p>
-          {/* «Mostrar mejores jugadas»: evaluación y mejor jugada del tablero. */}
-          {settings.showBest && !over && (
-            <p className="live-analysis">
-              {currentEval?.score ? (
-                <>
-                  <strong className="live-score">
-                    {formatScore(whiteScore(currentEval.score, position.turn))}
-                  </strong>
-                  {suggestionSan && (
-                    <>
-                      {' '}
-                      · Mejor: <strong>{suggestionSan}</strong> (flecha azul)
-                    </>
-                  )}
-                </>
-              ) : (
-                <span className="hint">
-                  {engineTurn ? 'En pausa: juega Stockfish.' : 'Buscando la mejor jugada…'}
-                </span>
-              )}
-            </p>
-          )}
-
-          {/* «Verificar jugadas»: la jugada vista aún no tiene veredicto. */}
-          {settings.liveReview &&
-            !verdictPending &&
-            !shownMove &&
-            shownEntry &&
-            game.cursor > bookPlies && (
-              <p className="hint live-analysis">
-                Comprobando <strong>{shownEntry.san}</strong>…
-              </p>
-            )}
-
-          {/* Revisión: qué tal fue la jugada que se está viendo... */}
-          {shownMove && shownEntry && (
-            <MoveVerdict
-              review={shownMove}
-              san={shownEntry.san}
-              who={
-                local
-                  ? shownMove.color === 'w'
-                    ? 'blancas'
-                    : 'negras'
-                  : shownMove.color === human
-                    ? 'tuya'
-                    : 'Stockfish'
-              }
-              arrow={bestMove !== null}
-            />
-          )}
-          {/* ...y tu última jugada, si el tablero ya muestra la respuesta de Stockfish. */}
-          {yourMove && (
-            <MoveVerdict
-              review={yourMove}
-              san={game.history[yourIndex]!.san}
-              who="tu jugada anterior"
-              onShow={ended ? () => goTo(yourIndex + 1) : undefined}
-            />
-          )}
-        </div>
-
-        {/* Las jugadas: la apertura detectada, la lista (ocupa el espacio que sobre) y
-            la navegación debajo. */}
-        <section className="vs-moves" aria-label="Jugadas">
-          <OpeningInfo
-            opening={opening}
-            history={game.history}
-            cursor={game.cursor}
-            deviation={deviation}
-            evals={cache}
-          />
-          <MoveList
-            store={store}
-            bookPlies={bookPlies}
-            annotations={annotations}
-            emptyText={
-              local
-                ? 'Empiezan las blancas. Arrastra una pieza o haz clic en ella y luego en su destino.'
-                : human === 'w'
-                  ? 'Te toca: empiezas tú.'
-                  : 'Stockfish juega con blancas y empieza.'
-            }
-          />
-          {bookPlies > 0 && <p className="hint book-hint">En gris, las jugadas de la variante.</p>}
-          <NavControls store={store} />
-        </section>
-
-        {/* Acciones de la partida, en una fila. */}
-        <footer className="vs-footer play-actions">
-          {ended ? (
-            <button type="button" className="btn" onClick={() => setClosedSummary(null)}>
-              Ver resumen
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              onClick={finishAndReview}
-              disabled={game.history.length <= bookPlies}
-            >
-              Terminar y analizar
-            </button>
-          )}
-          {actions}
-        </footer>
+      <aside className="gs-side">
+        <MoveStrip
+          store={store}
+          bookPlies={bookPlies}
+          annotations={annotations}
+          emptyText={emptyText}
+        />
+        <ActionBar
+          actions={[
+            { icon: 'menu', label: 'Opciones', onClick: () => setSheetOpen(true) },
+            { icon: 'flip', label: 'Girar', onClick: flip },
+            {
+              icon: 'bulb',
+              label: 'Pista',
+              onClick: () => updateSetting('showBest', !settings.showBest),
+              active: settings.showBest,
+            },
+            ended
+              ? { icon: 'chart', label: 'Resumen', onClick: () => setClosedSummary(null) }
+              : {
+                  icon: 'chart',
+                  label: 'Analizar',
+                  onClick: finishAndReview,
+                  disabled: game.history.length <= bookPlies,
+                },
+          ]}
+        />
       </aside>
+
+      {sheetOpen && (
+        <Sheet title="Opciones" onClose={() => setSheetOpen(false)}>
+          {engineSwitch && (
+            <div className="gs-sheet-row">
+              <span>
+                Stockfish juega
+                <small>Apágalo para mover tú sus piezas.</small>
+              </span>
+              {engineSwitch}
+            </div>
+          )}
+          <OptionsList settings={settings} onChange={updateSetting} />
+          <div className="gs-sheet-buttons">{actions}</div>
+        </Sheet>
+      )}
     </div>
   )
 }

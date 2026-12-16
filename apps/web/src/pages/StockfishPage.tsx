@@ -10,6 +10,7 @@ import { type Color, newGame } from '@chesspath/engine'
 import { useState } from 'react'
 import { Link } from '../components/Link'
 import { pieceImage } from '../components/pieceImages'
+import { useIsMobile } from '../components/useIsMobile'
 import { EngineBadge, LevelPicker, VsGame } from '../components/VsStockfish'
 import {
   DEFAULT_LEVEL,
@@ -29,15 +30,19 @@ type SideChoice = Color | 'random'
 export function StockfishPage() {
   const engine = useEngine()
   const [setup, setSetup] = useState<Setup | null>(null)
+  // En el móvil, durante la partida, la barra superior (GameScreen) hace de cabecera.
+  const mobile = useIsMobile()
 
   return (
     <main className={`page play-page${setup === null ? '' : ' board-screen'}`}>
-      <header className="page-header">
-        <Link to="/" className="back-link">
-          ← Menú
-        </Link>
-        <h1>Jugar contra Stockfish</h1>
-      </header>
+      {(setup === null || !mobile) && (
+        <header className="page-header">
+          <Link to="/" className="back-link">
+            ← Menú
+          </Link>
+          <h1>Jugar contra Stockfish</h1>
+        </header>
+      )}
 
       {setup === null ? (
         <SetupPanel
@@ -57,6 +62,7 @@ export function StockfishPage() {
           store={vsGame}
           engine={engine}
           setup={setup}
+          nav={{ back: '/', backLabel: 'Menú', title: 'Contra Stockfish' }}
           actions={
             <button
               type="button"

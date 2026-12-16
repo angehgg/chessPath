@@ -5,7 +5,7 @@
 // Elegir una miniatura cierra el árbol y lleva esa posición al tablero (allí el panel
 // ofrece «Reproducir jugadas» para ver cómo se llega). ✕ o Esc lo cierran sin elegir.
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { OpeningNode, OpeningTree } from '../openings/tree'
 import { OpeningTreeView } from './OpeningTreeView'
 import './OpeningExplorer.css'
@@ -22,9 +22,23 @@ type Props = {
   onSelect: (node: OpeningNode) => void
   /** Se cierra sin elegir (botón ✕ o Esc). */
   onClose: () => void
+  /**
+   * Cerrar también al tocar fuera del árbol (en el móvil, donde no se ve la ✕). No
+   * cuentan la barra de acciones (su botón «Árbol» ya lo abre y lo cierra) ni las hojas.
+   */
+  closeOnOutside?: boolean
 }
 
-export function OpeningExplorer({ tree, variants, initialId, onSelect, onClose }: Props) {
+export function OpeningExplorer({
+  tree,
+  variants,
+  initialId,
+  onSelect,
+  onClose,
+  closeOnOutside = false,
+}: Props) {
+  const ref = useRef<HTMLElement>(null)
+
   // Esc cierra el árbol (ya no es un <dialog>, así que lo escuchamos a mano).
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -33,6 +47,18 @@ export function OpeningExplorer({ tree, variants, initialId, onSelect, onClose }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  // Un toque fuera del árbol vuelve al tablero.
+  useEffect(() => {
+    if (!closeOnOutside) return
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Element
+      if (ref.current?.contains(target) || target.closest('.gs-actions, dialog')) return
+      onClose()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [closeOnOutside, onClose])
 
   // Color de la rama que llega a cada posición: el de la PRIMERA variante que pasa por
   // ella. Como cada carril del árbol sigue la continuación principal (la de la variante
@@ -47,7 +73,7 @@ export function OpeningExplorer({ tree, variants, initialId, onSelect, onClose }
   }, [tree, variants])
 
   return (
-    <section className="explorer" aria-labelledby="explorer-title">
+    <section ref={ref} className="explorer" aria-labelledby="explorer-title">
       <header className="explorer-header">
         <h2 id="explorer-title">Todos los movimientos</h2>
         <button type="button" className="btn explorer-close" onClick={onClose} aria-label="Cerrar">

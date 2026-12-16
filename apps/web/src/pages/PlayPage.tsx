@@ -8,6 +8,7 @@
 // La partida vive en su store (`localGame`): se conserva al salir y volver.
 
 import { Link } from '../components/Link'
+import { useIsMobile } from '../components/useIsMobile'
 import { VsGame } from '../components/VsStockfish'
 import { gameInProgress, useEngine } from '../stockfish/session'
 import { localGame, useGame } from '../store/gameStore'
@@ -17,6 +18,7 @@ export function PlayPage() {
   // El motor solo para analizar (se carga al entrar y se cierra al salir).
   const engine = useEngine()
   const newGame = useGame(localGame, (s) => s.newGame)
+  const mobile = useIsMobile()
 
   function handleNewGame() {
     // Evita borrar una partida empezada por un clic sin querer.
@@ -27,16 +29,20 @@ export function PlayPage() {
 
   return (
     <main className="page play-page board-screen">
-      <header className="page-header">
-        <Link to="/" className="back-link">
-          ← Menú
-        </Link>
-        <h1>Partida local</h1>
-      </header>
+      {/* En el móvil, la barra superior de la pantalla (GameScreen) hace de cabecera. */}
+      {!mobile && (
+        <header className="page-header">
+          <Link to="/" className="back-link">
+            ← Menú
+          </Link>
+          <h1>Partida local</h1>
+        </header>
+      )}
 
       <VsGame
         store={localGame}
         engine={engine}
+        nav={{ back: '/', backLabel: 'Menú', title: 'Partida local' }}
         actions={
           <button type="button" className="btn btn-primary" onClick={handleNewGame}>
             Nueva partida
