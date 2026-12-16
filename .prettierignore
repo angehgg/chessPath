@@ -1,3 +1,5 @@
 pnpm-lock.yaml
 dist/
 apps/web/public/stockfish/
+# Archivo de verificación de Google: su contenido tiene que quedar exactamente así.
+apps/web/public/google*.html
