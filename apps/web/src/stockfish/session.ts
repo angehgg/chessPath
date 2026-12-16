@@ -15,11 +15,12 @@ import granMaestroImg from '../assets/levels/gran-maestro.svg'
 import iniciadoImg from '../assets/levels/iniciando.svg'
 import maestroImg from '../assets/levels/maestro.svg'
 
-export type Level = { label: string; elo: number | null; image: string }
+/** `image: null` = sin miniatura (el nivel «Sin límites» se pinta en negro). */
+export type Level = { label: string; elo: number | null; image: string | null }
 
 /**
  * Niveles: uno por miniatura, con Elos intermedios. Stockfish no baja de 1320
- * con `UCI_LimitStrength`. `elo: null` sería fuerza máxima (de momento no se usa).
+ * con `UCI_LimitStrength`. `elo: null` = fuerza máxima, sin limitar el Elo.
  */
 export const LEVELS: readonly Level[] = [
   { label: 'Iniciado', elo: 1350, image: iniciadoImg },
@@ -27,6 +28,7 @@ export const LEVELS: readonly Level[] = [
   { label: 'Avanzado', elo: 1900, image: avanzadoImg },
   { label: 'Maestro', elo: 2200, image: maestroImg },
   { label: 'Gran maestro', elo: 2500, image: granMaestroImg },
+  { label: 'Sin límites', elo: null, image: null },
 ]
 
 /** Nivel elegido por defecto (Aficionado). */

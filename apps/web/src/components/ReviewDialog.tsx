@@ -14,12 +14,21 @@ type Props = {
   review: ReviewState
   /** Con qué color jugó la persona. */
   human: Color
+  /** Títulos de las columnas: el bando `human` y el otro. Por defecto «Tú» y «Stockfish». */
+  labels?: readonly [string, string]
   /** «Revisar la partida»: cerrar y recorrer las jugadas con sus marcadores. */
   onReview: () => void
   onClose: () => void
 }
 
-export function ReviewDialog({ result, review, human, onReview, onClose }: Props) {
+export function ReviewDialog({
+  result,
+  review,
+  human,
+  labels = ['Tú', 'Stockfish'],
+  onReview,
+  onClose,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null)
 
   // Se abre al montar (sin limpieza: ver el comentario en EndOfLineDialog.tsx).
@@ -46,7 +55,7 @@ export function ReviewDialog({ result, review, human, onReview, onClose }: Props
         {review.status === 'running' && (
           <div className="review-progress">
             <p className="hint">
-              Stockfish está analizando tus jugadas… ({review.done} de {review.total})
+              Stockfish está analizando las jugadas… ({review.done} de {review.total})
             </p>
             <div
               className="progress"
@@ -69,7 +78,9 @@ export function ReviewDialog({ result, review, human, onReview, onClose }: Props
 
         {review.status === 'idle' && <p className="hint">Esperando a que cargue el motor…</p>}
 
-        {review.status === 'done' && <SummaryTable review={review} human={human} engine={engine} />}
+        {review.status === 'done' && (
+          <SummaryTable review={review} human={human} engine={engine} labels={labels} />
+        )}
 
         <div className="end-dialog-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
@@ -93,10 +104,12 @@ function SummaryTable({
   review,
   human,
   engine,
+  labels,
 }: {
   review: Extract<ReviewState, { status: 'done' }>
   human: Color
   engine: Color
+  labels: readonly [string, string]
 }) {
   const you = summarize(review.moves, human)
   const sf = summarize(review.moves, engine)
@@ -109,8 +122,8 @@ function SummaryTable({
       <thead>
         <tr>
           <th />
-          <th>Tú</th>
-          <th>Stockfish</th>
+          <th>{labels[0]}</th>
+          <th>{labels[1]}</th>
         </tr>
       </thead>
       <tbody>

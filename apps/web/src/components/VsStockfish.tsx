@@ -17,6 +17,7 @@ import {
   toFen,
 } from '@chesspath/engine'
 import { type ReactNode, useEffect, useState } from 'react'
+import { materialOf } from '../analysis/material'
 import { CATEGORIES, type MoveReview, reviewMoves } from '../analysis/review'
 import { useGameReview } from '../analysis/useGameReview'
 import { formatScore, whiteScore } from '../analysis/score'
@@ -28,6 +29,7 @@ import type { Score } from '../stockfish/parse'
 import { type EngineState, LEVELS, type Setup } from '../stockfish/session'
 import { uciToMove } from '../stockfish/uci'
 import { useVsSettings } from '../stockfish/vsSettings'
+import { CapturedPieces } from './CapturedPieces'
 import { EvalBar } from './EvalBar'
 import { GameBoard } from './GameBoard'
 import { MoveList, NavControls } from './GamePanel'
@@ -87,15 +89,15 @@ export function LevelPicker({
         <button
           key={level.label}
           type="button"
-          className={`btn choice level-choice${value === i ? ' selected' : ''}`}
+          className={`btn choice level-choice${level.image === null ? ' unlimited' : ''}${value === i ? ' selected' : ''}`}
           aria-pressed={value === i}
           onClick={() => onChange(i)}
         >
-          <img className="level-image" src={level.image} alt="" />
+          {level.image !== null && <img className="level-image" src={level.image} alt="" />}
           <span className="level-text">
             <span className="level-name">{level.label}</span>
             <span className="btn-sub">
-              {level.elo === null ? 'sin límite' : `${level.elo} Elo`}
+              {level.elo === null ? 'Máxima fuerza' : `${level.elo} Elo`}
             </span>
           </span>
         </button>
@@ -107,7 +109,12 @@ export function LevelPicker({
 type VsGameProps = {
   store: GameStore
   engine: EngineState
-  setup: Setup
+  /**
+   * Color y nivel de la partida contra Stockfish. Sin `setup`, es una PARTIDA LOCAL:
+   * dos personas mueven las dos piezas y Stockfish solo analiza (barra, mejores
+   * jugadas, veredictos, resumen final), sin jugar.
+   */
+  setup?: Setup
   /**
    * Jugadas del principio que no forman parte de la partida, sino de la teoría
    * (al jugar desde el final de una variante). Se muestran atenuadas.
@@ -127,10 +134,20 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   const [engineError, setEngineError] = useState(false)
   const [settings, updateSetting] = useVsSettings()
   const [optionsOpen, setOptionsOpen] = useState(false)
+  // Interruptor «Stockfish»: apagado, el motor no juega y mueves tú las dos piezas
+  // (para probar otra jugada del rival). Al encenderlo, si le toca, vuelve a jugar.
+  const [engineOn, setEngineOn] = useState(true)
   useKeyboardNavigation(store)
 
+  const local = setup === undefined
+  // En la partida local no hay rival: Stockfish nunca juega.
+  const engineActive = engineOn && !local
+  // Bando de la persona (en la local, el de abajo por defecto: blancas).
+  const human: Color = setup?.human ?? 'w'
+  const elo = setup?.elo ?? null
+
   const client = engine.status === 'ready' ? engine.client : null
-  const engineColor: Color = setup.human === 'w' ? 'b' : 'w'
+  const engineColor: Color = human === 'w' ? 'b' : 'w'
   const rules = getRules('standard')
   const position = currentPosition(game)
   const status = rules.status(position)
@@ -148,7 +165,7 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   // A Stockfish le toca si estamos al final de la partida (no rebobinados), es su
   // turno y la partida no ha terminado. "Está pensando" no hace falta guardarlo en
   // un estado: se deduce de lo anterior.
-  const engineTurn = atEnd && !over && !ended && position.turn === engineColor
+  const engineTurn = engineActive && atEnd && !over && !ended && position.turn === engineColor
 
   // --- Evaluador: al terminar, Stockfish analiza la partida a fuerza máxima. ---
   const review = useGameReview(client, game, bookPlies, ended)
@@ -216,6 +233,7 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   useEffect(() => {
     const pos = currentPosition(game)
     const isEngineTurn =
+      engineActive &&
       !ended &&
       game.cursor === game.history.length &&
       getRules('standard').status(pos).result === 'ongoing' &&
@@ -228,7 +246,7 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
     const started = performance.now()
 
     client
-      .bestMove(toFen(pos), searchOptions(setup.elo))
+      .bestMove(toFen(pos), searchOptions(elo))
       .then(async (uci) => {
         const wait = minThink - (performance.now() - started)
         if (wait > 0) await new Promise((r) => setTimeout(r, wait))
@@ -245,7 +263,7 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
       cancelled = true
       client.stop() // que deje de pensar en una posición que ya no interesa
     }
-  }, [client, game, ended, engineColor, setup.elo, store, verdictPending, minThink])
+  }, [client, game, ended, engineActive, engineColor, elo, store, verdictPending, minThink])
 
   // La jugada que se está viendo (la que llevó a la posición del tablero) y su análisis.
   const shownMove = moves && game.cursor > 0 ? moves[game.cursor - 1] : undefined
@@ -270,13 +288,14 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   // tablero muestra su respuesta): para enseñar su veredicto también.
   let yourIndex = -1
   for (let i = game.cursor - 2; i >= bookPlies; i--) {
-    if (positions[i]!.turn === setup.human) {
+    if (positions[i]!.turn === human) {
       yourIndex = i
       break
     }
   }
+  // (En la partida local no hay «tu jugada»: juegan los dos bandos.)
   const yourMove =
-    yourIndex >= 0 && shownMove?.color !== setup.human ? moves?.[yourIndex] : undefined
+    !local && yourIndex >= 0 && shownMove?.color !== human ? moves?.[yourIndex] : undefined
 
   // Si no fue la mejor, una flecha con lo que habría jugado Stockfish (desde la
   // posición anterior: por eso se dibuja sobre el tablero de después, como pista).
@@ -317,8 +336,12 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   }
 
   // Sin «deshacer», solo se juega desde la última posición (mirar atrás sí se puede).
+  // Con Stockfish apagado se mueven las dos piezas.
+  // En la partida local, siempre (mover estando atrás corta las jugadas de después).
   const canMove =
-    !ended && !engineTurn && position.turn === setup.human && (atEnd || settings.allowTakeback)
+    !ended &&
+    (local ||
+      (!engineTurn && (position.turn === human || !engineOn) && (atEnd || settings.allowTakeback)))
 
   const annotations = moves?.map((m) =>
     m
@@ -339,22 +362,42 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   else if (ended) note = resultText
   else if (verdictPending) note = 'Comprobando tu jugada…'
   else if (thinking) note = 'Stockfish está pensando…'
+  else if (local) {
+    if (!over && !atEnd)
+      note = 'Estás viendo una jugada anterior: si mueves, se borran las de después.'
+    else if (!over) note = `Juegan las ${position.turn === 'w' ? 'blancas' : 'negras'}.`
+  } else if (!engineOn && !over) note = 'Stockfish apagado: mueves tú las dos piezas.'
   else if (!over && !atEnd && (position.turn === engineColor || !settings.allowTakeback))
     note = 'Estás viendo una jugada anterior. Ve al final para seguir.'
 
   // Las tiras de los jugadores. El tablero empieza girado si juegas con negras, así
   // que normalmente el rival va arriba; si lo giras, se cambian de sitio.
-  const opponentOnTop = flipped === (setup.human === 'b')
-  const opponentStrip: PlayerStripProps = {
-    image: setup.image,
-    name: setup.label,
-    meta: `Stockfish · ${setup.elo === null ? 'sin límite' : `${setup.elo} Elo`}`,
-  }
-  const humanStrip: PlayerStripProps = {
-    image: pieceImage({ color: setup.human, type: 'k' }),
-    name: 'Tú',
-    meta: setup.human === 'w' ? 'blancas' : 'negras',
-  }
+  const opponentOnTop = flipped === (human === 'b')
+  // Contador de piezas de la posición que se está viendo (también al rebobinar).
+  const material = materialOf(position)
+  // En la partida local, cada tira es un bando: «Blancas» y «Negras».
+  const colorStrip = (color: Color): PlayerStripProps => ({
+    image: pieceImage({ color, type: 'k' }),
+    name: color === 'w' ? 'Blancas' : 'Negras',
+    meta: '',
+    captured: <CapturedPieces material={material} by={color} />,
+  })
+  const opponentStrip: PlayerStripProps = setup
+    ? {
+        image: setup.image,
+        name: setup.label,
+        meta: `Stockfish · ${elo === null ? 'sin límite' : `${elo} Elo`}`,
+        captured: <CapturedPieces material={material} by={engineColor} />,
+      }
+    : colorStrip(engineColor)
+  const humanStrip: PlayerStripProps = local
+    ? colorStrip(human)
+    : {
+        image: pieceImage({ color: human, type: 'k' }),
+        name: 'Tú',
+        meta: human === 'w' ? 'blancas' : 'negras',
+        captured: <CapturedPieces material={material} by={human} />,
+      }
 
   function finishAndReview() {
     if (!window.confirm('¿Terminar la partida y analizarla?')) return
@@ -381,7 +424,8 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
         <ReviewDialog
           result={resultText}
           review={review}
-          human={setup.human}
+          human={human}
+          labels={local ? ['Blancas', 'Negras'] : undefined}
           onReview={startReview}
           onClose={() => setClosedSummary(game.history)}
         />
@@ -402,7 +446,24 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
         {/* Cabecera: título, de dónde sale la partida y los botones de icono. */}
         <header className="vs-header">
           <div className="vs-title-row">
-            <h2 className="vs-title">Juega vs. Stockfish</h2>
+            <h2 className="vs-title">{local ? 'Análisis' : 'Juega vs. Stockfish'}</h2>
+            {/* Interruptor: un checkbox con aspecto de interruptor (`role="switch"`
+                hace que los lectores de pantalla lo anuncien como tal). */}
+            {!local && (
+              <label
+                className="switch"
+                title={engineOn ? 'Apagar Stockfish y mover sus piezas' : 'Encender Stockfish'}
+              >
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={engineOn}
+                  onChange={(e) => setEngineOn(e.target.checked)}
+                  aria-label="Stockfish juega"
+                />
+                <span className="switch-track" aria-hidden="true" />
+              </label>
+            )}
             <button
               type="button"
               className="icon-button"
@@ -475,7 +536,15 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
             <MoveVerdict
               review={shownMove}
               san={shownEntry.san}
-              who={shownMove.color === setup.human ? 'tuya' : 'Stockfish'}
+              who={
+                local
+                  ? shownMove.color === 'w'
+                    ? 'blancas'
+                    : 'negras'
+                  : shownMove.color === human
+                    ? 'tuya'
+                    : 'Stockfish'
+              }
               arrow={bestMove !== null}
             />
           )}
@@ -505,9 +574,11 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
             bookPlies={bookPlies}
             annotations={annotations}
             emptyText={
-              setup.human === 'w'
-                ? 'Te toca: empiezas tú.'
-                : 'Stockfish juega con blancas y empieza.'
+              local
+                ? 'Empiezan las blancas. Arrastra una pieza o haz clic en ella y luego en su destino.'
+                : human === 'w'
+                  ? 'Te toca: empiezas tú.'
+                  : 'Stockfish juega con blancas y empieza.'
             }
           />
           {bookPlies > 0 && <p className="hint book-hint">En gris, las jugadas de la variante.</p>}
@@ -537,15 +608,28 @@ export function VsGame({ store, engine, setup, bookPlies = 0, subtitle, actions 
   )
 }
 
-type PlayerStripProps = { image: string; name: string; meta: string }
+type PlayerStripProps = {
+  image: string | null
+  name: string
+  meta: string
+  /** Piezas capturadas y ventaja de material (ver CapturedPieces). */
+  captured: ReactNode
+}
 
 /** Tira de un jugador encima o debajo del tablero: miniatura, nombre y un dato. */
-function PlayerStrip({ image, name, meta, className }: PlayerStripProps & { className: string }) {
+function PlayerStrip({
+  image,
+  name,
+  meta,
+  captured,
+  className,
+}: PlayerStripProps & { className: string }) {
   return (
     <div className={`player-strip ${className}`}>
-      <img className="player-strip-image" src={image} alt="" />
+      {image !== null && <img className="player-strip-image" src={image} alt="" />}
       <span className="player-strip-name">{name}</span>
       <span className="player-strip-meta">{meta}</span>
+      {captured}
     </div>
   )
 }

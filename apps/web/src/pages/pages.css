@@ -1870,3 +1870,115 @@ kbd {
 .replay-button.active {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+
+/* Nivel «Sin límites»: sin miniatura, en negro (Stockfish a toda su fuerza).
+   Ocupa toda la fila, debajo de los niveles con miniatura. */
+.level-choice.unlimited {
+  grid-column: 1 / -1;
+  justify-content: center;
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
+
+.level-choice.unlimited:hover {
+  border-color: var(--accent);
+}
+
+.level-choice.unlimited .level-name {
+  color: #fff;
+}
+
+.level-choice.unlimited.selected {
+  background: #111;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+/* Interruptor (encendido/apagado): un checkbox escondido y una pista con una bola. */
+.switch {
+  position: relative;
+  display: inline-flex;
+  margin-right: 6px;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch-track {
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--map-line);
+  transition: background 0.15s;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-track::after {
+    transition: none;
+  }
+}
+
+/* Contador de piezas en la tira de cada jugador (como en chess.com): las capturadas,
+   pequeñas y solapadas por tipo, y la ventaja de material. */
+.captured {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.captured-piece {
+  width: 20px;
+  height: 20px;
+  margin-left: -11px; /* las iguales, solapadas */
+}
+
+.captured-piece:first-child {
+  margin-left: 0;
+}
+
+.captured-piece.new-group {
+  margin-left: -4px; /* al cambiar de tipo, algo de hueco */
+}
+
+.captured-advantage {
+  margin-left: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-h);
+}
