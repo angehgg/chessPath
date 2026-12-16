@@ -31,9 +31,9 @@ jobs:
         env:
           # La app vive en https://<usuario>.github.io/<repo>/
           BASE_PATH: /${{ github.event.repository.name }}/
-      # Pages no sabe de rutas del cliente: si alguien abre /chessPath/jugar directamente,
-      # sirve 404.html. Al ser una copia de index.html, la app arranca y pinta esa ruta.
-      - run: cp apps/web/dist/index.html apps/web/dist/404.html
+          # Dirección pública, para la URL canónica y el sitemap (scripts/build-seo.ts,
+          # que también crea una página por ruta y 404.html para las demás).
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

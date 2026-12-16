@@ -4,10 +4,45 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>chessPath</title>
+
+    <!-- SEO. Esto vale para la portada; al publicar, scripts/build-seo.ts copia esta
+         página para cada ruta con su propio título y descripción, y añade la URL
+         canónica, og:url y los datos estructurados (necesitan la dirección de la web). -->
+    <title>chessPath · Aprende aperturas de ajedrez paso a paso</title>
+    <meta
+      name="description"
+      content="chessPath: aprende aperturas y defensas de ajedrez con un mapa de variantes, práctica guiada y partidas contra Stockfish. Gratis y en el navegador."
+    />
+    <meta name="application-name" content="chessPath" />
+    <meta name="theme-color" content="#2563eb" />
+
+    <!-- Vista previa al compartir el enlace (WhatsApp, X, Discord...). -->
+    <meta property="og:site_name" content="chessPath" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="chessPath · Aprende aperturas de ajedrez paso a paso" />
+    <meta
+      property="og:description"
+      content="chessPath: aprende aperturas y defensas de ajedrez con un mapa de variantes, práctica guiada y partidas contra Stockfish. Gratis y en el navegador."
+    />
+    <meta name="twitter:card" content="summary" />
+
+    <!-- Google Search Console: pega aquí tu etiqueta de verificación, p. ej.
+         <meta name="google-site-verification" content="..." /> -->
   </head>
   <body>
     <div id="root"></div>
+    <!-- Texto para quien no tenga JavaScript (y para los buscadores que no lo ejecutan). -->
+    <noscript>
+      <h1>chessPath</h1>
+      <p>
+        chessPath es una web gratuita para aprender aperturas de ajedrez paso a paso: la Apertura
+        Española, la Italiana, el Gambito de Dama, la Defensa Siciliana, la Francesa, la Caro-Kann y
+        muchas más. Cada apertura tiene un mapa con todas sus variantes, práctica guiada con pistas
+        y la opción de seguir jugando contra Stockfish desde cualquier posición.
+      </p>
+      <p>Para usar chessPath hace falta activar JavaScript.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -23,7 +23,10 @@ export function withBase(path: string): string {
 function currentPath(): string {
   const path = window.location.pathname
   const inner = path.startsWith(BASE) ? path.slice(BASE.length) : path
-  return inner === '' ? '/' : inner
+  // Sin barra final: GitHub Pages sirve cada página como carpeta ('/jugar/'), y la
+  // app compara rutas sin ella ('/jugar').
+  const clean = inner.replace(/\/+$/, '')
+  return clean === '' ? '/' : clean
 }
 
 function subscribe(onChange: () => void): () => void {

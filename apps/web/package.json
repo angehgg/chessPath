@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "pnpm copy-stockfish && pnpm build-openings && vite",
     "copy-stockfish": "node scripts/copy-stockfish.mjs",
-    "build": "pnpm copy-stockfish && pnpm build-openings && tsc -b && vite build",
+    "build": "pnpm copy-stockfish && pnpm build-openings && tsc -b && vite build && pnpm build-seo",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "build-openings": "tsx scripts/build-openings.ts"
+    "build-openings": "tsx scripts/build-openings.ts",
+    "build-seo": "tsx scripts/build-seo.ts"
   },
   "dependencies": {
     "@chesspath/engine": "workspace:*",
