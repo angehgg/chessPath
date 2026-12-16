@@ -3,12 +3,25 @@
 
 import { initialPosition } from '@chesspath/engine'
 import { Board } from '../components/Board'
-import { CATEGORIES, openingsOf, signatureNode } from '../openings'
+import { CATEGORIES, type Category, groupByFirstMove, openingsOf, signatureNode } from '../openings'
+import type { OpeningTree } from '../openings/tree'
 import { Link } from '../components/Link'
 import './pages.css'
 
 /** Posición inicial para las miniaturas de «Jugar» (se crea una sola vez). */
 const START = initialPosition()
+
+/** Nombres que se muestran en cada tarjeta; el resto se resume en «+N más». */
+const MAX_CHIPS = 8
+
+/** Los primeros nombres de cada grupo (1.e4, 1.d4, otras), alternados: así se ve variedad. */
+function featured(category: Category): OpeningTree[] {
+  const groups = groupByFirstMove(category).map((g) => g.openings)
+  const result: OpeningTree[] = []
+  for (let i = 0; result.length < MAX_CHIPS && groups.some((g) => i < g.length); i++)
+    for (const g of groups) if (i < g.length && result.length < MAX_CHIPS) result.push(g[i]!)
+  return result
+}
 
 /** «Apertura Española» → «Española»: en la tarjeta ya se sabe si son aperturas o defensas. */
 const shortName = (name: string) => name.replace(/^(Apertura|Defensa) /, '')
@@ -51,9 +64,12 @@ export function MenuPage() {
                     </h2>
                     <p className="meta">{category.description}</p>
                     <ul className="name-chips">
-                      {openings.map((o) => (
+                      {featured(category).map((o) => (
                         <li key={o.data.id}>{shortName(o.data.name)}</li>
                       ))}
+                      {openings.length > MAX_CHIPS && (
+                        <li className="more">+{openings.length - MAX_CHIPS} más</li>
+                      )}
                     </ul>
                   </div>
                 </Link>

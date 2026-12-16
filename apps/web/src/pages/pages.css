@@ -71,7 +71,8 @@
   flex-shrink: 0;
 }
 
-.opening-card h2 {
+.opening-card h2,
+.opening-card h3 {
   margin: 0;
   font-size: 22px;
   color: var(--text-h);
@@ -138,7 +139,8 @@
     width: 88px;
   }
 
-  .opening-card h2 {
+  .opening-card h2,
+  .opening-card h3 {
     font-size: 19px;
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { espanola } from './aperturas/espanola'
-import { OPENINGS, signatureNode } from './index'
+import { CATEGORIES, groupByFirstMove, OPENINGS, openingsOf, signatureNode } from './index'
 import { buildOpeningTree, moveLabel, nearestName, pathText } from './tree'
 
 describe('aperturas', () => {
@@ -11,6 +11,17 @@ describe('aperturas', () => {
   it('cada apertura tiene una posición característica (la miniatura del menú)', () => {
     const without = OPENINGS.filter((o) => signatureNode(o) === undefined).map((o) => o.data.id)
     expect(without).toEqual([])
+  })
+  it('la lista se agrupa por primera jugada sin perder ninguna apertura', () => {
+    for (const category of CATEGORIES) {
+      const groups = groupByFirstMove(category)
+      expect(groups.flatMap((g) => g.openings)).toHaveLength(openingsOf(category).length)
+      expect(groups[0]?.title).toMatch(/1\.e4$/)
+    }
+    const espanolaGroup = groupByFirstMove(CATEGORIES[0]!).find((g) =>
+      g.openings.some((o) => o.data.id === 'espanola'),
+    )
+    expect(espanolaGroup?.title).toBe('Con 1.e4')
   })
   it('los ids son únicos', () => {
     const ids = OPENINGS.map((o) => o.data.id)
