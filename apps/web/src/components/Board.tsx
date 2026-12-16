@@ -20,6 +20,15 @@ import { type CSSProperties, type PointerEvent, useRef, useState } from 'react'
 import './Board.css'
 import { arrowPoints } from './arrowShape'
 import { pieceMoves } from './boardAnimation'
+import {
+  colorFromModifiers,
+  DRAW_COLORS,
+  type DrawColor,
+  type Drawing,
+  EMPTY_DRAWING,
+  isEmpty,
+  toggleShape,
+} from './drawing'
 import { pieceImage } from './pieceImages'
 
 const PIECE_NAMES: Record<Piece['type'], string> = {
@@ -86,6 +95,9 @@ type Drag = {
   squareSize: number
 }
 
+/** Dibujo a mano en curso (clic derecho pulsado): de dónde sale, por dónde va y su color. */
+type Sketch = { from: Square; over: Square | null; color: DrawColor; pointerId: number }
+
 /** Píxeles que hay que mover el puntero para que deje de ser un clic. */
 const DRAG_THRESHOLD = 4
 
@@ -110,6 +122,9 @@ export function Board({
   // `useState` guarda datos del componente; al cambiarlos, React lo vuelve a pintar.
   const boardRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  // Flechas y círculos dibujados a mano con el clic derecho (ver drawing.ts).
+  const [drawing, setDrawing] = useState<Drawing>(EMPTY_DRAWING)
+  const [sketch, setSketch] = useState<Sketch | null>(null)
 
   // Animación: al cambiar la posición, las piezas que se han movido se deslizan desde
   // su casilla anterior. Guardamos la posición del render anterior en el estado y, si
@@ -127,6 +142,7 @@ export function Board({
     setPrevPosition(position)
     setAnim({ id: anim.id + 1, moves })
     setDropped(null)
+    setDrawing(EMPTY_DRAWING) // otra posición: lo dibujado ya no vale
   }
 
   /** Casilla bajo un punto de la pantalla, o `null` si está fuera del tablero. */
@@ -140,9 +156,21 @@ export function Board({
   }
 
   function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
+    // Clic derecho: empieza a dibujar una flecha (o un círculo, si se suelta en la misma
+    // casilla). Funciona en cualquier tablero, aunque no se pueda mover.
+    if (e.button === 2) {
+      const sq = squareAt(e.clientX, e.clientY)
+      if (sq === null || drag !== null) return
+      e.preventDefault()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      setSketch({ from: sq, over: sq, color: colorFromModifiers(e), pointerId: e.pointerId })
+      return
+    }
     if (e.button !== 0 || drag !== null) return // solo botón principal, un arrastre a la vez
     const sq = squareAt(e.clientX, e.clientY)
     if (sq === null) return
+    // Clic izquierdo: borra lo dibujado (como en lichess).
+    if (!isEmpty(drawing)) setDrawing(EMPTY_DRAWING)
     e.preventDefault() // evita seleccionar texto o hacer scroll mientras se arrastra
     if (onPress?.(sq)) {
       // "Captura" el puntero: seguiremos recibiendo sus eventos aunque salga del tablero.
@@ -162,6 +190,11 @@ export function Board({
   }
 
   function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (sketch !== null && e.pointerId === sketch.pointerId) {
+      const over = squareAt(e.clientX, e.clientY)
+      if (over !== sketch.over) setSketch({ ...sketch, over })
+      return
+    }
     if (drag === null || e.pointerId !== drag.pointerId) return
     const moved =
       drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > DRAG_THRESHOLD
@@ -169,6 +202,13 @@ export function Board({
   }
 
   function handlePointerUp(e: PointerEvent<HTMLDivElement>) {
+    if (sketch !== null && e.pointerId === sketch.pointerId) {
+      // Soltar fuera del tablero no dibuja nada.
+      if (sketch.over !== null)
+        setDrawing(toggleShape(drawing, sketch.from, sketch.over, sketch.color))
+      setSketch(null)
+      return
+    }
     if (drag === null || e.pointerId !== drag.pointerId) return
     // Si apenas se movió, es un clic: se "suelta" en la misma casilla.
     const to = drag.moved ? squareAt(e.clientX, e.clientY) : drag.from
@@ -194,7 +234,12 @@ export function Board({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={() => setDrag(null)}
+      onPointerCancel={() => {
+        setDrag(null)
+        setSketch(null)
+      }}
+      // Sin el menú del navegador: el clic derecho es para dibujar.
+      onContextMenu={(e) => e.preventDefault()}
     >
       {ranks.map((rank) =>
         files.map((file) => {
@@ -255,6 +300,9 @@ export function Board({
         }),
       )}
       {arrows.length > 0 && <ArrowLayer arrows={arrows} flipped={flipped} />}
+      {(!isEmpty(drawing) || sketch !== null) && (
+        <DrawingLayer drawing={drawing} sketch={sketch} flipped={flipped} />
+      )}
       {draggedPiece && drag && (
         // La pieza que sigue al puntero. `position: fixed` usa coordenadas de la ventana.
         <img
@@ -282,14 +330,7 @@ const MERGED_COLOR = '#ffffff'
  * unidad = una casilla, así las cuentas son sencillas y escala con el tablero.
  */
 function ArrowLayer({ arrows, flipped }: { arrows: readonly Arrow[]; flipped: boolean }) {
-  /** Centro de una casilla en coordenadas del SVG (y crece hacia abajo). */
-  function center(sq: Square): [number, number] {
-    const file = fileOf(sq)
-    const rank = rankOf(sq)
-    const col = flipped ? 7 - file : file
-    const row = flipped ? rank : 7 - rank
-    return [col + 0.5, row + 0.5]
-  }
+  const center = (sq: Square) => squareCenter(sq, flipped)
 
   // Si varias flechas van de la misma casilla a la misma casilla (p. ej. una jugada que
   // sirve a varias variantes), se unen en una sola blanca.
@@ -316,6 +357,70 @@ function ArrowLayer({ arrows, flipped }: { arrows: readonly Arrow[]; flipped: bo
           />
         )
       })}
+    </svg>
+  )
+}
+
+/** Centro de una casilla en las coordenadas de las capas SVG (8×8; y crece hacia abajo). */
+function squareCenter(sq: Square, flipped: boolean): [number, number] {
+  const file = fileOf(sq)
+  const rank = rankOf(sq)
+  const col = flipped ? 7 - file : file
+  const row = flipped ? rank : 7 - rank
+  return [col + 0.5, row + 0.5]
+}
+
+/** Vértices de una flecha entre dos casillas, en el formato de `points` de SVG. */
+function arrowPath(from: Square, to: Square, flipped: boolean): string {
+  return arrowPoints(squareCenter(from, flipped), squareCenter(to, flipped))
+    .map((p) => p.join(','))
+    .join(' ')
+}
+
+/**
+ * Capa con lo dibujado a mano: flechas, círculos y, mientras se arrastra con el clic
+ * derecho, la flecha (o el círculo) que se está dibujando, semitransparente.
+ */
+function DrawingLayer({
+  drawing,
+  sketch,
+  flipped,
+}: {
+  drawing: Drawing
+  sketch: Sketch | null
+  flipped: boolean
+}) {
+  const circle = (sq: Square, color: DrawColor, key: string, className?: string) => {
+    const [cx, cy] = squareCenter(sq, flipped)
+    return (
+      <circle
+        key={key}
+        cx={cx}
+        cy={cy}
+        r={0.45}
+        className={className}
+        style={{ color: DRAW_COLORS[color] }}
+      />
+    )
+  }
+  const arrow = (from: Square, to: Square, color: DrawColor, key: string, className?: string) => (
+    <polygon
+      key={key}
+      points={arrowPath(from, to, flipped)}
+      className={className}
+      style={{ color: DRAW_COLORS[color] }}
+    />
+  )
+
+  return (
+    <svg className="arrows drawn" viewBox="0 0 8 8" aria-hidden="true">
+      {drawing.circles.map((c) => circle(c.square, c.color, `c-${c.square}`))}
+      {drawing.arrows.map((a) => arrow(a.from, a.to, a.color, `a-${a.from}-${a.to}`))}
+      {sketch !== null &&
+        sketch.over !== null &&
+        (sketch.over === sketch.from
+          ? circle(sketch.from, sketch.color, 'sketch', 'sketch')
+          : arrow(sketch.from, sketch.over, sketch.color, 'sketch', 'sketch'))}
     </svg>
   )
 }

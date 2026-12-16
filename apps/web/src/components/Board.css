@@ -245,3 +245,25 @@
     animation: none;
   }
 }
+
+/* Flechas y círculos dibujados a mano (clic derecho). Por encima de las pistas. */
+.arrows.drawn {
+  z-index: 4;
+}
+
+.arrows.drawn polygon {
+  fill-opacity: 0.8;
+  stroke: none;
+}
+
+.arrows.drawn circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.08;
+  stroke-opacity: 0.85;
+}
+
+/* Lo que se está dibujando (aún con el botón pulsado). */
+.arrows.drawn .sketch {
+  opacity: 0.55;
+}
