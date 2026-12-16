@@ -1,0 +1,74 @@
+/* Panel «Todos los movimientos»: ocupa exactamente el sitio del tablero
+   (--board-size, la misma variable que mide el tablero en la página de la apertura).
+   Arriba el título y la leyenda de colores; el resto, el árbol. */
+.explorer {
+  width: var(--board-size);
+  height: var(--board-size);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.explorer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 4px 16px;
+}
+
+.explorer-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-h);
+}
+
+.explorer-close {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 16px;
+}
+
+/* Leyenda: qué color es cada variante. */
+.explorer-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0 16px 8px;
+  list-style: none;
+  font-size: 12px;
+}
+
+.explorer-legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.explorer-legend .legend-swatch {
+  width: 10px;
+  height: 10px;
+}
+
+/* El árbol llena el resto del panel; ya va dentro de una tarjeta, sin sombra propia. */
+.explorer .tree-viewport {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 1px solid var(--map-line);
+}
+
+/* Móvil: la leyenda en una sola fila que se desliza de lado, para dejarle sitio al árbol. */
+@media (max-width: 600px) {
+  .explorer-legend {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}

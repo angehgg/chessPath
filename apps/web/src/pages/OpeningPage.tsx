@@ -12,14 +12,18 @@
 // - Al acabar una variante se abre la ventana con el plan y la opción de seguir
 //   contra Stockfish.
 //
-// (El esquema ramificado —OpeningTreeView— queda aparcado de momento.)
+// - «Ver todos los movimientos» (bajo la lista de variantes) abre el árbol completo a
+//   el lugar del tablero (OpeningExplorer). Al elegir una jugada, esa posición pasa al
+//   tablero y el panel ofrece «Reproducir jugadas» para ver cómo se llega a ella.
 
 import { currentPosition, findKing, getRules, lastEntry, type Square } from '@chesspath/engine'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { type Arrow, Board } from '../components/Board'
+import { Icon } from '../components/Icon'
 import { InfoButton } from '../components/InfoButton'
 import { EndOfLineDialog } from '../components/EndOfLineDialog'
 import { MoveList, NavControls } from '../components/GamePanel'
+import { OpeningExplorer } from '../components/OpeningExplorer'
 import { Link } from '../components/Link'
 import { useKeyboardNavigation } from '../components/useKeyboardNavigation'
 import { VsGame } from '../components/VsStockfish'
@@ -39,6 +43,9 @@ import { nearestName, type OpeningNode, type OpeningTree, pathText } from '../op
 import { createGameStore, type GameStore, useGame } from '../store/gameStore'
 import { gameInProgress, LEVELS, type Setup, useEngine } from '../stockfish/session'
 import './pages.css'
+
+/** Milisegundos entre jugada y jugada al reproducir cómo se llega a una posición. */
+const REPLAY_MS = 900
 
 /** Milisegundos que tarda el rival en responder (para que se vea la jugada). */
 const REPLY_MS = 600
@@ -163,6 +170,13 @@ function Practice({
   const [vsPickerOpen, setVsPickerOpen] = useState(false)
   // Paso con el que se abre la ventana del final (el panel puede abrirla en «dificultad»).
   const [dialogStep, setDialogStep] = useState<'done' | 'level'>('done')
+  // Pantalla «Todos los movimientos» (el árbol completo).
+  const [explorerOpen, setExplorerOpen] = useState(false)
+  // Posición elegida en el árbol (su id: las jugadas en SAN). Mientras la partida sea
+  // exactamente esas jugadas, el panel ofrece reproducirlas. Al jugar otra cosa, se va.
+  const [treeTarget, setTreeTarget] = useState<string | null>(null)
+  // Reproducción en marcha: el tablero avanza solo, jugada a jugada.
+  const [replaying, setReplaying] = useState(false)
 
   // Cada variante con su color y sus posiciones (se calcula una vez por apertura).
   const variants = useMemo(
@@ -210,7 +224,35 @@ function Practice({
   const choosing = !wrong && !myTurn && hasTheory && settings.rival === 'choose'
   // El tablero responde en tu turno y, si eliges tú, también en el del rival.
   // Una jugada del rival que no sea de las variantes activas cuenta como error igual.
-  const boardActive = canMove || choosing
+  // (Mientras se reproduce, el tablero solo se mira.)
+  const boardActive = (canMove || choosing) && !replaying
+
+  // ¿La partida es la posición elegida en el árbol? Entonces se puede reproducir.
+  const fullSans = game.history.map((e) => e.san).join(' ')
+  const canReplay = treeTarget !== null && treeTarget !== '' && fullSans === treeTarget
+
+  // Reproducción: avanza una jugada cada REPLAY_MS hasta el final de la partida.
+  // Al pausar (o salir de la página) la función de limpieza para el intervalo.
+  useEffect(() => {
+    if (!replaying) return
+    const timer = setInterval(() => {
+      store.getState().goForward()
+      const g = store.getState().game
+      if (g.cursor >= g.history.length) setReplaying(false)
+    }, REPLAY_MS)
+    return () => clearInterval(timer)
+  }, [replaying, store])
+
+  /** Botón de reproducir: empieza (desde el principio si ya estaba al final) o pausa. */
+  function toggleReplay() {
+    if (replaying) {
+      setReplaying(false)
+      return
+    }
+    if (game.cursor >= game.history.length) store.getState().goToStart()
+    setHintsFor(null)
+    setReplaying(true)
+  }
 
   // Variantes que siguen vivas: activas y que pasan por la posición actual.
   const alive = variants.filter(
@@ -269,6 +311,22 @@ function Practice({
     onSettings({ ...settings, disabled })
   }
 
+  /**
+   * Se elige una jugada en el árbol completo: el tablero salta a esa posición.
+   * Si es de una variante desactivada, se activan todas (si no, contaría como jugada
+   * fuera de la apertura).
+   */
+  function goToTreeNode(target: OpeningNode) {
+    if (target.parent !== null && !allowed.has(target.id)) onSettings({ ...settings, disabled: [] })
+    store.setState({ game: gameFromNode(target), selected: null })
+    setHintsFor(null)
+    // Si es el final de una variante, que no salte la ventana del final: solo se mira.
+    setClosedEndId(target.id)
+    setTreeTarget(target.id)
+    setReplaying(false)
+    setExplorerOpen(false)
+  }
+
   function toggleVariant(name: string) {
     const { disabled } = settings
     setDisabled(disabled.includes(name) ? disabled.filter((n) => n !== name) : [...disabled, name])
@@ -279,6 +337,7 @@ function Practice({
   let message: string
   if (wrong) message = ''
   else if (alive.length === 0) message = 'Activa al menos una variante en la leyenda.'
+  else if (replaying) message = 'Así se llega a esta posición…'
   else if (end) message = `¡Has completado la ${end.name}!`
   else if (choosing)
     message = `Juega tú por las ${rivalColor}: las flechas muestran sus jugadas posibles.`
@@ -317,19 +376,30 @@ function Practice({
         />
       )}
 
+      {/* En el sitio del tablero: el tablero o, si está abierto, el árbol completo. */}
       <div className="play-board">
-        <Board
-          position={position}
-          flipped={flipped}
-          selected={boardActive ? selected : null}
-          targets={targets}
-          lastMove={lastEntry(game)?.move ?? null}
-          checkSquare={status.inCheck ? findKing(position, position.turn) : null}
-          onPress={boardActive ? pressSquare : undefined}
-          onRelease={boardActive ? releaseSquare : undefined}
-          arrows={arrows}
-          wrongSquare={wrong ? wrongEntry.move.to : null}
-        />
+        {explorerOpen ? (
+          <OpeningExplorer
+            tree={tree}
+            variants={variants}
+            initialId={node.id}
+            onSelect={goToTreeNode}
+            onClose={() => setExplorerOpen(false)}
+          />
+        ) : (
+          <Board
+            position={position}
+            flipped={flipped}
+            selected={boardActive ? selected : null}
+            targets={targets}
+            lastMove={lastEntry(game)?.move ?? null}
+            checkSquare={status.inCheck ? findKing(position, position.turn) : null}
+            onPress={boardActive ? pressSquare : undefined}
+            onRelease={boardActive ? releaseSquare : undefined}
+            arrows={arrows}
+            wrongSquare={wrong ? wrongEntry.move.to : null}
+          />
+        )}
       </div>
 
       <aside className="detail play-panel practice-panel" aria-live="polite">
@@ -413,6 +483,18 @@ function Practice({
                   )
                 })}
               </ul>
+              {/* El esquema ramificado de toda la apertura, a pantalla completa. */}
+              <button
+                type="button"
+                className="btn explorer-open"
+                onClick={() => {
+                  document.getElementById(optionsId)?.hidePopover()
+                  setExplorerOpen(!explorerOpen)
+                }}
+                aria-pressed={explorerOpen}
+              >
+                🌳 {explorerOpen ? 'Volver al tablero' : 'Ver todos los movimientos'}
+              </button>
             </div>
             <div className="practice-setting">
               <span>Rival</span>
@@ -473,6 +555,32 @@ function Practice({
             )}
             {node.comment && <p className="comment">{node.comment}</p>}
           </>
+        )}
+
+        {/* Solo tras elegir una jugada en el árbol (y mientras no se juegue otra cosa). */}
+        {canReplay && (
+          <button
+            type="button"
+            className={`btn replay-button${replaying ? ' active' : ''}`}
+            onClick={toggleReplay}
+            aria-pressed={replaying}
+          >
+            <span>
+              <Icon name={replaying ? 'pause' : 'play'} />{' '}
+              {replaying
+                ? 'Pausar'
+                : game.cursor > 0 && game.cursor < game.history.length
+                  ? 'Continuar'
+                  : 'Reproducir jugadas'}
+            </span>
+            <span className="btn-sub">
+              Cómo se llega aquí (
+              {game.cursor > 0 && game.cursor < game.history.length
+                ? `${game.cursor} de ${game.history.length}`
+                : game.history.length}{' '}
+              jugadas)
+            </span>
+          </button>
         )}
 
         <button

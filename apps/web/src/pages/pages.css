@@ -1843,3 +1843,30 @@ kbd {
 .info-popover p {
   margin: 0;
 }
+
+/* Botón «Ver todos los movimientos», bajo la lista de variantes. */
+.explorer-open {
+  margin-top: 6px;
+  font-size: 14px;
+  padding: 6px 10px;
+}
+
+/* «Reproducir jugadas»: tras elegir una posición en el árbol completo. */
+.replay-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.replay-button > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replay-button.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
