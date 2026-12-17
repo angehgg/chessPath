@@ -7,7 +7,10 @@
 // motor reproduciéndolas desde la posición inicial.
 
 import { applyMove } from './apply'
+import { parseFen } from './fen'
+import { type Game, newGame, playMove } from './game'
 import { initialPosition } from './position'
+import { StandardRules } from './rules'
 import { sanToMove } from './san'
 import type { Move, Position } from './types'
 
@@ -60,4 +63,74 @@ export function parsePgn(pgn: string, start: Position = initialPosition()): Pars
     positions.push(pos)
   }
   return { moves, positions }
+}
+
+// --- Importar una partida completa (lichess, chess.com…) ---
+//
+// Lo que exportan lichess y chess.com es PGN estándar: cabeceras + jugadas, con
+// comentarios del reloj ({[%clk 0:09:58]}) y a veces de la evaluación ({[%eval 0.3]}),
+// que `pgnToSanList` ya quita. Lo único extra que hay que mirar son dos cabeceras:
+// - [FEN "..."] (con [SetUp "1"]): la partida empieza desde una posición concreta.
+// - [Variant "..."]: si es otra variante (Chess960, Crazyhouse…) no la podemos jugar.
+
+/** Las cabeceras del principio del PGN, p. ej. { White: 'Magnus', Result: '1-0' }. */
+export function pgnHeaders(pgn: string): Record<string, string> {
+  const headers: Record<string, string> = {}
+  for (const line of pgn.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed === '') continue
+    // [Nombre "valor"]: el valor puede llevar comillas escapadas (\").
+    const m = /^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]$/.exec(trimmed)
+    if (!m) break // se acabaron las cabeceras: empiezan las jugadas
+    headers[m[1]!] = m[2]!.replace(/\\(.)/g, '$1')
+  }
+  return headers
+}
+
+/** Variantes que son ajedrez normal (las demás no se pueden importar). */
+const STANDARD_VARIANTS = ['', 'standard', 'from position', 'normal']
+
+export type ImportedGame = {
+  game: Game
+  headers: Record<string, string>
+}
+
+/**
+ * Convierte un PGN (de lichess, chess.com o cualquier otro sitio) en una partida,
+ * con el cursor al final. Si trae varias partidas, se queda con la primera.
+ * Lanza un Error con un mensaje para el usuario si no se puede importar.
+ */
+export function gameFromPgn(pgn: string): ImportedGame {
+  const headers = pgnHeaders(pgn)
+
+  const variant = (headers['Variant'] ?? '').trim().toLowerCase()
+  if (!STANDARD_VARIANTS.includes(variant))
+    throw new Error(
+      `Solo se pueden importar partidas de ajedrez normal (esta es «${headers['Variant']}»).`,
+    )
+
+  let start = initialPosition()
+  const fen = headers['FEN']
+  if (fen !== undefined) {
+    try {
+      start = parseFen(fen)
+    } catch (e) {
+      throw new Error(`La posición inicial (FEN) no es válida: ${(e as Error).message}`, {
+        cause: e,
+      })
+    }
+  }
+
+  const { moves } = parsePgn(pgn, start)
+  if (moves.length === 0 && fen === undefined)
+    throw new Error('No se ha encontrado ninguna jugada en el texto.')
+
+  // Construimos la partida jugada a jugada (así cada entrada tiene su SAN y capturas).
+  let game = newGame(start)
+  for (const move of moves) {
+    const next = playMove(game, move, StandardRules)
+    if (next === null) throw new Error('El PGN contiene una jugada ilegal.') // no debería pasar
+    game = next
+  }
+  return { game, headers }
 }

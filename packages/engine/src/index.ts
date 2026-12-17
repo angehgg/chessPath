@@ -29,7 +29,14 @@ export {
   PIECE_VALUES,
 } from './material'
 export { castleSideOf, PROMOTION_TYPES } from './movegen'
-export { type ParsedLine, parsePgn, pgnToSanList } from './pgn'
+export {
+  gameFromPgn,
+  type ImportedGame,
+  type ParsedLine,
+  parsePgn,
+  pgnHeaders,
+  pgnToSanList,
+} from './pgn'
 export { perft } from './perft'
 export { emptyPosition, findKing, initialPosition, opponent, pieceAt } from './position'
 export { FreeRules, getRules, type Ruleset, type RulesetId, StandardRules } from './rules'

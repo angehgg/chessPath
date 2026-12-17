@@ -2172,3 +2172,42 @@ kbd {
     border-radius: 8px;
   }
 }
+
+/* --- Importar partida (PGN) --- */
+.pgn-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--map-line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.pgn-input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pgn-error {
+  margin: 0;
+  color: #dc2626;
+}
+
+/* En la preparación contra Stockfish: la partida importada desde la que se sigue. */
+.imported-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.imported-game p {
+  margin: 0;
+}

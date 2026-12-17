@@ -5,9 +5,12 @@
 //  2. Partida: cuando le toca a Stockfish, le pedimos la jugada y la jugamos en el store.
 //
 // La partida usa su propio store (`vsGame`), separado de la partida local.
+// En la preparación se puede importar una partida (PGN de lichess o chess.com):
+// entonces se sigue jugando contra Stockfish desde su última posición.
 
-import { type Color, newGame } from '@chesspath/engine'
+import { type Color, type Game, newGame } from '@chesspath/engine'
 import { useState } from 'react'
+import { ImportPgnDialog } from '../components/ImportPgnDialog'
 import { Link } from '../components/Link'
 import { pieceImage } from '../components/pieceImages'
 import { useIsMobile } from '../components/useIsMobile'
@@ -47,10 +50,15 @@ export function StockfishPage() {
       {setup === null ? (
         <SetupPanel
           engine={engine}
-          onStart={(s) => {
-            // Partida nueva, y tablero girado si juegas con negras. Se hace ANTES de
-            // mostrar la partida para que Stockfish no piense sobre la anterior.
-            vsGame.setState({ game: newGame(), selected: null, flipped: s.human === 'b' })
+          onStart={(s, imported) => {
+            // Partida nueva (o la importada), y tablero girado si juegas con negras. Se
+            // hace ANTES de mostrarla para que Stockfish no piense sobre la anterior.
+            vsGame.setState({
+              game: imported ?? newGame(),
+              selected: null,
+              flipped: s.human === 'b',
+              rulesId: 'standard',
+            })
             // Si el motor ya está listo, que olvide la partida anterior. (Si falla,
             // lo notaremos al pedirle la primera jugada.)
             if (engine.status === 'ready') engine.client.newGame().catch(() => undefined)
@@ -81,14 +89,25 @@ export function StockfishPage() {
   )
 }
 
-function SetupPanel({ engine, onStart }: { engine: EngineState; onStart: (s: Setup) => void }) {
+type SetupPanelProps = {
+  engine: EngineState
+  /** `imported`: la partida importada desde la que seguir, si se importó una. */
+  onStart: (s: Setup, imported: Game | null) => void
+}
+
+/** Partida importada y quiénes la jugaron (para enseñarlo en la preparación). */
+type Imported = { game: Game; label: string }
+
+function SetupPanel({ engine, onStart }: SetupPanelProps) {
   const [side, setSide] = useState<SideChoice>('w')
   const [levelIndex, setLevelIndex] = useState(DEFAULT_LEVEL)
+  const [imported, setImported] = useState<Imported | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
 
   function start() {
     const human: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side
     const level = LEVELS[levelIndex]!
-    onStart({ ...level, human })
+    onStart({ ...level, human }, imported?.game ?? null)
   }
 
   const sides: { value: SideChoice; label: string }[] = [
@@ -127,6 +146,45 @@ function SetupPanel({ engine, onStart }: { engine: EngineState; onStart: (s: Set
         <legend>Nivel de Stockfish</legend>
         <LevelPicker value={levelIndex} onChange={setLevelIndex} />
       </fieldset>
+
+      <fieldset>
+        <legend>Desde una partida (opcional)</legend>
+        {imported === null ? (
+          <div className="imported-game">
+            <p className="hint">
+              Importa una partida de lichess o chess.com y sigue jugándola contra Stockfish.
+            </p>
+            <button type="button" className="btn" onClick={() => setImportOpen(true)}>
+              Importar partida
+            </button>
+          </div>
+        ) : (
+          <div className="imported-game">
+            <p>{imported.label}</p>
+            <button type="button" className="btn" onClick={() => setImported(null)}>
+              Quitar
+            </button>
+          </div>
+        )}
+      </fieldset>
+
+      {importOpen && (
+        <ImportPgnDialog
+          onImport={({ game, headers }) => {
+            const plies = game.history.length
+            const players =
+              headers['White'] && headers['Black']
+                ? `${headers['White']} – ${headers['Black']}`
+                : null
+            const moves = `${plies} ${plies === 1 ? 'jugada' : 'jugadas'}`
+            setImported({
+              game,
+              label: players ? `${players} (${moves})` : `Partida importada (${moves})`,
+            })
+          }}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
 
       <EngineBadge engine={engine} />
 
